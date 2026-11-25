@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GovAI Voice Platform - Verify Once, Speak to Apply</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --success-bg: #dcfce7;
+      --warning: #d97706;
+      --warning-bg: #fef3c7;
+      --danger: #dc2626;
+      --danger-bg: #fee2e2;
+      --info-bg: #eff6ff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 40px;
+    }
+    /* Top Bar */
+    header {
+      background: #1e293b;
+      color: #fff;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.5px; }
+    .brand span { font-size: 0.85rem; color: #94a3b8; }
+    .nav-tabs { display: flex; gap: 8px; }
+    .tab-btn {
+      background: #334155;
+      color: #cbd5e1;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+    .header-actions { display: flex; align-items: center; gap: 12px; }
+    .btn-reset {
+      background: #e11d48;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-reset:hover { background: #be123c; }
+
+    /* Main Container */
+    main { max-width: 1280px; margin: 20px auto; padding: 0 16px; }
+
+    /* Personas Strip */
+    .persona-bar {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 18px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .persona-bar-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 10px;
+    }
+    .persona-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+    .persona-card {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 14px;
+      cursor: pointer;
+      background: #f8fafc;
+      transition: all 0.2s;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .persona-card:hover { border-color: var(--primary); background: #f0f7ff; }
+    .persona-card.active { border-color: var(--primary); background: #e0f2fe; box-shadow: 0 0 0 2px var(--primary); }
+    .persona-header { display: flex; justify-content: space-between; align-items: center; }
+    .persona-name { font-weight: 700; font-size: 0.95rem; }
+    .persona-desc { font-size: 0.8rem; color: var(--muted); }
+
+    /* Status Badges */
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .badge-auto { background: var(--success-bg); color: var(--success); }
+    .badge-review { background: var(--warning-bg); color: var(--warning); }
+    .badge-missing { background: var(--danger-bg); color: var(--danger); }
+    .badge-approved { background: #dbeafe; color: #1d4ed8; }
+    .badge-rejected { background: #f1f5f9; color: #475569; }
+
+    /* Layout Grid */
+    .view-container { display: none; }
+    .view-container.active { display: block; }
+    .layout-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 900px) { .layout-grid { grid-template-columns: 1fr; } }
+
+    /* Cards */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Forms & Inputs */
+    .form-group { margin-bottom: 12px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: var(--text); }
+    input[type="text"], input[type="file"], select, textarea {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.9rem;
+      background: #fff;
+    }
+    button.btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.btn-primary:hover { background: var(--primary-hover); }
+    button.btn-secondary {
+      background: #e2e8f0;
+      color: #334155;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.btn-secondary:hover { background: #cbd5e1; }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 8px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: #f1f5f9; font-weight: 700; color: #475569; }
+    tr:hover { background: #f8fafc; }
+
+    /* Chat & Voice Box */
+    .chat-box { display: flex; flex-direction: column; height: 500px; }
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      background: #fafafa;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg { max-width: 85%; padding: 10px 14px; border-radius: 8px; font-size: 0.9rem; line-height: 1.4; }
+    .msg.user { align-self: flex-end; background: var(--primary); color: #fff; }
+    .msg.bot { align-self: flex-start; background: #fff; border: 1px solid var(--border); color: var(--text); }
+    .msg .next-step-badge {
+      display: block;
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px dashed #cbd5e1;
+      font-weight: 700;
+      color: #0369a1;
+    }
+    .chat-actions { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0; }
+    .action-pill {
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+      padding: 4px 10px;
+      border-radius: 14px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .action-pill:hover { background: #bae6fd; }
+    .chat-input-row { display: flex; gap: 8px; }
+    .btn-voice {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-voice:hover { background: #0369a1; }
+
+    /* Stats Strip */
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      text-align: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .stat-val { font-size: 1.8rem; font-weight: 800; color: var(--text); }
+    .stat-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; text-transform: uppercase; margin-top: 2px; }
+
+    /* Detail Modal / Panel */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-content {
+      background: #fff;
+      border-radius: 8px;
+      max-width: 800px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px;
+      position: relative;
+    }
+    .modal-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      cursor: pointer;
+      color: var(--muted);
+    }
+
+    .alert { padding: 10px 14px; border-radius: 6px; font-size: 0.85rem; margin-bottom: 12px; }
+    .alert-success { background: var(--success-bg); color: var(--success); }
+    .alert-danger { background: var(--danger-bg); color: var(--danger); }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation Header -->
+  <header>
+    <div class="brand">
+      <h1>🏛️ GovAI Voice Platform</h1>
+      <span>Verify Once, Speak to Apply</span>
+    </div>
+    <div class="nav-tabs">
+      <button class="tab-btn active" id="tab-citizen-btn" onclick="switchView('citizen')">👤 Citizen Portal</button>
+      <button class="tab-btn" id="tab-officer-btn" onclick="switchView('officer')">🛡️ Officer Dashboard</button>
+    </div>
+    <div class="header-actions">
+      <button class="btn-reset" onclick="triggerResetDemo()">
+        <span id="reset-icon">🔄</span> Reset Demo
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Seeded Personas Selector (always accessible) -->
+    <section class="persona-bar">
+      <div class="persona-bar-title">Quick Demo Personas (Click to switch citizen & scenario):</div>
+      <div class="persona-grid" id="persona-grid">
+        <div class="persona-card active" onclick="selectPersona('9876543210', 'Aarav Gowda')">
+          <div class="persona-header">
+            <span class="persona-name">🟢 Aarav Gowda</span>
+            <span class="badge badge-auto">Auto-Approved</span>
+          </div>
+          <div class="persona-desc">All docs verified. Income &lt; Rs 1.5L. Applies for RATION_BPL.</div>
+        </div>
+        <div class="persona-card" onclick="selectPersona('9876543214', 'Rajesh Kumar')">
+          <div class="persona-header">
+            <span class="persona-name">🟡 Rajesh Kumar</span>
+            <span class="badge badge-review">Officer-Review</span>
+          </div>
+          <div class="persona-desc">Income Rs 2.5L exceeds limit (&gt; 1.5L). Requires manual officer review.</div>
+        </div>
+        <div class="persona-card" onclick="selectPersona('9876543211', 'Sunita Sharma')">
+          <div class="persona-header">
+            <span class="persona-name">🔴 Sunita Sharma</span>
+            <span class="badge badge-missing">Missing-Docs</span>
+          </div>
+          <div class="persona-desc">Marksheet 88.5%, but missing income certificate for Scholarship.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- (1) CITIZEN VIEW -->
+    <div id="view-citizen" class="view-container active">
+      <!-- Citizen Header / Auth Status -->
+      <div class="card" style="margin-bottom: 16px; padding: 12px 18px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+          <div>
+            <strong>Active Citizen:</strong> <span id="auth-citizen-name">Aarav Gowda</span>
+            <span style="color: var(--muted); margin-left: 8px;">(Phone: <span id="auth-citizen-phone">9876543210</span>)</span>
+            <span class="badge badge-auto" style="margin-left: 10px;">Verified Session</span>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <input type="text" id="manual-phone" placeholder="Enter phone" style="width: 140px; padding: 4px 8px; font-size: 0.85rem;" value="9876543210">
+            <button class="btn-primary" onclick="loginManual()" style="padding: 4px 10px; font-size: 0.85rem;">Login (OTP: 123456)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="layout-grid">
+        <!-- Left: Vault & Upload -->
+        <div>
+          <!-- Document Vault Status -->
+          <div class="card">
+            <div class="card-title">
+              <span>🗂️ CitizenVault (Verified Credentials)</span>
+              <button class="btn-secondary" onclick="loadVault()" style="padding: 2px 8px; font-size: 0.75rem;">Refresh</button>
+            </div>
+            <p style="font-size: 0.8rem; color: var(--muted); margin-bottom: 8px;">
+              Documents verified once can be reused across all state and central government services.
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Doc Type</th>
+                  <th>Status</th>
+                  <th>Confidence</th>
+                  <th>Warnings & Details</th>
+                </tr>
+              </thead>
+              <tbody id="vault-docs-table">
+                <tr><td colspan="4" style="text-align:center; color: var(--muted);">Loading vault documents...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Document Upload -->
+          <div class="card">
+            <div class="card-title">📤 Upload & Verify New Document</div>
+            <form id="upload-form" onsubmit="handleDocUpload(event)">
+              <div class="form-group">
+                <label>Document Type:</label>
+                <select id="upload-doc-type">
+                  <option value="aadhaar">Aadhaar Card (Identity & Age)</option>
+                  <option value="income">Income Certificate (Financial)</option>
+                  <option value="domicile">Domicile Certificate (Residency)</option>
+                  <option value="marksheet">Marksheet (Academic Merit)</option>
+                  <option value="caste">Caste Certificate (Category)</option>
+                  <option value="shop_lease">Commercial Shop Lease</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Choose File (PNG, JPEG, PDF - max 5MB):</label>
+                <input type="file" id="upload-file" required>
+              </div>
+              <button type="submit" class="btn-primary" id="btn-upload-submit">Verify Document</button>
+              <div id="upload-msg" style="margin-top: 10px;"></div>
+            </form>
+          </div>
+
+          <!-- Application Tracker -->
+          <div class="card">
+            <div class="card-title">🔎 Track Scheme Application</div>
+            <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+              <input type="text" id="track-ref-no" placeholder="Enter Ref (e.g. APP-DEMO-AUTO-01)" value="APP-DEMO-AUTO-01">
+              <button class="btn-primary" onclick="trackApplication()">Track</button>
+            </div>
+            <div id="track-result" style="display: none; border-top: 1px solid var(--border); padding-top: 10px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <strong id="track-scheme">RATION_BPL</strong>
+                <span id="track-status-badge" class="badge badge-auto">AUTO_APPROVED</span>
+              </div>
+              <div style="font-size: 0.85rem; color: var(--muted); margin: 4px 0;" id="track-ref-label">Ref: APP-DEMO-AUTO-01</div>
+              <p style="font-size: 0.85rem; margin-top: 6px;" id="track-explanation"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Assist Chat & Voice -->
+        <div>
+          <div class="card chat-box">
+            <div class="card-title">
+              <span>🤖 GovAI Assist & Voice Turn</span>
+              <span style="font-size: 0.75rem; font-weight: normal; color: var(--muted);">Powered by Gemini & Sarvam AI</span>
+            </div>
+            <div class="chat-messages" id="chat-messages">
+              <div class="msg bot">
+                Namaste! I am your GovAI digital assistant. Ask me about available schemes or check your eligibility using your document vault.
+                <span class="next-step-badge">Next step: Ask me to check available schemes or verify your eligibility.</span>
+              </div>
+            </div>
+
+            <!-- Quick Action Pills -->
+            <div class="chat-actions" id="chat-actions">
+              <span class="action-pill" onclick="sendChatMessage('What schemes are available?')">📜 Available Schemes</span>
+              <span class="action-pill" onclick="sendChatMessage('Check my eligibility for RATION_BPL')">🌾 Check RATION_BPL</span>
+              <span class="action-pill" onclick="sendChatMessage('Am I eligible for PENSION_SENIOR?')">👴 Senior Pension</span>
+              <span class="action-pill" onclick="sendChatMessage('What documents are in my vault?')">📁 View My Vault</span>
+            </div>
+
+            <!-- Input Row -->
+            <div class="chat-input-row">
+              <input type="text" id="chat-input" placeholder="Type a message or scheme question..." onkeydown="if(event.key==='Enter') sendChatMessage()">
+              <button class="btn-primary" onclick="sendChatMessage()">Send</button>
+              <button class="btn-voice" onclick="simulateVoiceTurn()" title="Trigger Voice STT -> Assist -> TTS loop">
+                🎤 Voice
+              </button>
+            </div>
+            <audio id="audio-player" style="display: none; margin-top: 8px; width: 100%;" controls></audio>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- (2) OFFICER VIEW -->
+    <div id="view-officer" class="view-container">
+      <!-- Stats Strip -->
+      <div class="stats-strip" id="stats-strip">
+        <div class="stat-card">
+          <div class="stat-val" id="stat-total">0</div>
+          <div class="stat-label">Total Applications</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="stat-auto-pct" style="color: var(--success);">0%</div>
+          <div class="stat-label">% Auto-Approved</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="stat-review" style="color: var(--warning);">0</div>
+          <div class="stat-label">Review Queue</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="stat-approved" style="color: var(--primary);">0</div>
+          <div class="stat-label">Approved</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="stat-rejected" style="color: var(--danger);">0</div>
+          <div class="stat-label">Rejected</div>
+        </div>
+      </div>
+
+      <!-- Officer Review Queue Table -->
+      <div class="card">
+        <div class="card-title">
+          <span>📋 Officer Review Queue</span>
+          <div style="display: flex; gap: 8px;">
+            <select id="queue-filter-status" onchange="loadOfficerQueue()" style="width: 150px; padding: 4px;">
+              <option value="">All Statuses</option>
+              <option value="OFFICER_REVIEW">OFFICER_REVIEW</option>
+              <option value="AUTO_APPROVED">AUTO_APPROVED</option>
+              <option value="MISSING_DOCS">MISSING_DOCS</option>
+              <option value="APPROVED">APPROVED</option>
+              <option value="REJECTED">REJECTED</option>
+            </select>
+            <select id="queue-filter-domain" onchange="loadOfficerQueue()" style="width: 130px; padding: 4px;">
+              <option value="">All Domains</option>
+              <option value="welfare">Welfare</option>
+              <option value="scholarship">Scholarship</option>
+            </select>
+            <button class="btn-secondary" onclick="loadOfficerQueue()" style="padding: 4px 10px; font-size: 0.8rem;">Refresh</button>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Ref No</th>
+              <th>Citizen ID</th>
+              <th>Scheme & Domain</th>
+              <th>Status</th>
+              <th>AI One-Line Summary</th>
+              <th>Submitted</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="officer-queue-table">
+            <tr><td colspan="7" style="text-align: center; color: var(--muted);">Loading applications...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Application Detail Modal for Officer Review -->
+  <div class="modal-overlay" id="app-modal">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeAppModal()">&times;</button>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <h2 id="modal-app-ref" style="font-size: 1.25rem;">APP-XXXX</h2>
+        <span id="modal-app-status-badge" class="badge badge-review">STATUS</span>
+      </div>
+      <div style="font-size: 0.85rem; color: var(--muted); margin-bottom: 16px;">
+        <strong>Scheme:</strong> <span id="modal-app-scheme">-</span> |
+        <strong>Domain:</strong> <span id="modal-app-domain">-</span> |
+        <strong>Citizen ID:</strong> <span id="modal-app-citizen-id">-</span>
+      </div>
+
+      <!-- Per-Criterion Pass/Fail Table -->
+      <h3 style="font-size: 1rem; margin-bottom: 8px; border-bottom: 1px solid var(--border); padding-bottom: 4px;">
+        🔍 Per-Criterion Rule Verification
+      </h3>
+      <table style="margin-bottom: 20px;">
+        <thead>
+          <tr>
+            <th>Field</th>
+            <th>Expected</th>
+            <th>Actual Value</th>
+            <th>Result</th>
+            <th>Reason / Explanation</th>
+            <th>Source Doc</th>
+          </tr>
+        </thead>
+        <tbody id="modal-criteria-table">
+          <tr><td colspan="6" style="text-align: center;">No criteria evaluated</td></tr>
+        </tbody>
+      </table>
+
+      <!-- Audit Trail -->
+      <h3 style="font-size: 1rem; margin-bottom: 8px; border-bottom: 1px solid var(--border); padding-bottom: 4px;">
+        📜 System & Officer Audit Trail
+      </h3>
+      <div id="modal-audit-trail" style="font-size: 0.8rem; background: #f8fafc; border: 1px solid var(--border); padding: 10px; border-radius: 6px; max-height: 140px; overflow-y: auto; margin-bottom: 20px;">
+        Loading audit logs...
+      </div>
+
+      <!-- Decision Form -->
+      <div style="background: #f1f5f9; padding: 16px; border-radius: 6px;">
+        <h4 style="font-size: 0.95rem; margin-bottom: 8px;">Decision Action</h4>
+        <div style="display: flex; gap: 16px; margin-bottom: 10px;">
+          <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+            <input type="radio" name="officer-decision" value="APPROVE" checked>
+            <strong style="color: var(--success);">Approve Application</strong>
+          </label>
+          <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+            <input type="radio" name="officer-decision" value="REJECT">
+            <strong style="color: var(--danger);">Reject Application</strong>
+          </label>
+        </div>
+        <div class="form-group">
+          <label>Officer Remarks (Mandatory if Rejecting):</label>
+          <textarea id="officer-remarks" rows="2" placeholder="e.g. Verified tax filings; eligible for social welfare."></textarea>
+        </div>
+        <button class="btn-primary" onclick="submitOfficerDecision()" style="width: 100%;">Submit Official Decision</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // State
+    let currentCitizen = { id: 1, name: "Aarav Gowda", phone: "9876543210", token: "" };
+    const OFFICER_KEY = "dev-officer-key";
+    let activeSessionId = "session-" + Date.now();
+    let currentModalRefNo = "";
+
+    // Switch between Citizen and Officer views
+    function switchView(viewName) {
+      document.querySelectorAll('.view-container').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      if (viewName === 'citizen') {
+        document.getElementById('view-citizen').classList.add('active');
+        document.getElementById('tab-citizen-btn').classList.add('active');
+      } else {
+        document.getElementById('view-officer').classList.add('active');
+        document.getElementById('tab-officer-btn').classList.add('active');
+        loadOfficerStats();
+        loadOfficerQueue();
+      }
+    }
+
+    // Persona Quick Selector
+    async function selectPersona(phone, name) {
+      document.getElementById('manual-phone').value = phone;
+      document.querySelectorAll('.persona-card').forEach(el => el.classList.remove('active'));
+      if (event && event.currentTarget) event.currentTarget.classList.add('active');
+      await loginCitizen(phone);
+    }
+
+    // Login with Demo OTP
+    async function loginCitizen(phone) {
+      try {
+        const res = await fetch('/api/v1/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: phone, otp: "123456" })
+        });
+        if (!res.ok) throw new Error("Login failed");
+        const data = await res.json();
+        currentCitizen = {
+          id: data.citizen.id,
+          name: data.citizen.full_name,
+          phone: data.citizen.phone,
+          token: data.access_token
+        };
+        document.getElementById('auth-citizen-name').innerText = currentCitizen.name;
+        document.getElementById('auth-citizen-phone').innerText = currentCitizen.phone;
+        activeSessionId = "session-" + currentCitizen.id + "-" + Date.now();
+        loadVault();
+      } catch (err) {
+        alert("Login error: " + err.message);
+      }
+    }
+
+    async function loginManual() {
+      const phone = document.getElementById('manual-phone').value.trim();
+      if (!phone) return;
+      await loginCitizen(phone);
+    }
+
+    // Load Citizen Vault Documents
+    async function loadVault() {
+      const tbody = document.getElementById('vault-docs-table');
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color: var(--muted);">Loading vault...</td></tr>';
+      try {
+        const res = await fetch(`/api/v1/citizens/${currentCitizen.id}/vault`, {
+          headers: { 'X-Citizen-Token': currentCitizen.token }
+        });
+        if (!res.ok) throw new Error("Failed to load vault");
+        const data = await res.json();
+        if (!data.documents || data.documents.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color: var(--muted);">No documents in vault yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.documents.map(d => {
+          const badgeClass = d.status === 'VERIFIED' ? 'badge-auto' : (d.status === 'NEEDS_REVIEW' ? 'badge-review' : 'badge-rejected');
+          const pct = Math.round((d.confidence || 1.0) * 100);
+          const warnings = (d.warnings && d.warnings.length) ? d.warnings.join(", ") : "None";
+          return `
+            <tr>
+              <td><strong>${d.doc_type}</strong></td>
+              <td><span class="badge ${badgeClass}">${d.status}</span></td>
+              <td><strong>${pct}%</strong></td>
+              <td><span style="color: ${warnings !== 'None' ? 'var(--danger)' : 'var(--muted)'};">${warnings}</span></td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="4" style="color: var(--danger);">Error loading vault: ${err.message}</td></tr>`;
+      }
+    }
+
+    // Upload & Verify Document
+    async function handleDocUpload(e) {
+      e.preventDefault();
+      const fileInput = document.getElementById('upload-file');
+      const docType = document.getElementById('upload-doc-type').value;
+      const msgDiv = document.getElementById('upload-msg');
+      if (!fileInput.files.length) return;
+
+      msgDiv.innerHTML = '<span style="color: var(--primary);">Verifying and extracting document...</span>';
+      const formData = new FormData();
+      formData.append('citizen_id', currentCitizen.id);
+      formData.append('doc_type', docType);
+      formData.append('file', fileInput.files[0]);
+
+      try {
+        const res = await fetch('/api/v1/documents/verify', {
+          method: 'POST',
+          headers: { 'X-Citizen-Token': currentCitizen.token },
+          body: formData
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Upload verification failed");
+        msgDiv.innerHTML = `<div class="alert alert-success">Document verified: ${data.doc_type} (${data.status}, ${Math.round(data.confidence * 100)}% confidence)</div>`;
+        fileInput.value = '';
+        loadVault();
+      } catch (err) {
+        msgDiv.innerHTML = `<div class="alert alert-danger">${err.message}</div>`;
+      }
+    }
+
+    // Application Tracking
+    async function trackApplication() {
+      const refNo = document.getElementById('track-ref-no').value.trim();
+      const resCard = document.getElementById('track-result');
+      if (!refNo) return;
+      try {
+        const res = await fetch(`/api/v1/applications/${refNo}`, {
+          headers: { 'X-Citizen-Token': currentCitizen.token }
+        });
+        if (!res.ok) throw new Error("Application not found");
+        const data = await res.json();
+        resCard.style.display = 'block';
+        document.getElementById('track-scheme').innerText = `${data.scheme_code} (${data.domain})`;
+        document.getElementById('track-ref-label').innerText = `Ref: ${data.ref_no} | Submitted: ${new Date(data.created_at).toLocaleString()}`;
+        const badge = document.getElementById('track-status-badge');
+        badge.innerText = data.status;
+        badge.className = 'badge ' + (data.status === 'AUTO_APPROVED' ? 'badge-auto' : (data.status === 'OFFICER_REVIEW' ? 'badge-review' : (data.status === 'APPROVED' ? 'badge-approved' : 'badge-rejected')));
+        document.getElementById('track-explanation').innerText = data.rule_report?.explanation || "Application currently in queue.";
+      } catch (err) {
+        alert("Track error: " + err.message);
+      }
+    }
+
+    // Chat Assistant
+    async function sendChatMessage(customMsg) {
+      const input = document.getElementById('chat-input');
+      const text = customMsg || input.value.trim();
+      if (!text) return;
+      if (!customMsg) input.value = '';
+
+      const chatContainer = document.getElementById('chat-messages');
+      chatContainer.innerHTML += `<div class="msg user">${escapeHtml(text)}</div>`;
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+
+      try {
+        const res = await fetch('/api/v1/assist', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Citizen-Token': currentCitizen.token
+          },
+          body: JSON.stringify({
+            citizen_id: currentCitizen.id,
+            message: text,
+            session_id: activeSessionId
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Assistant turn failed");
+
+        // Parse Next Step marker
+        let botText = data.reply;
+        let nextStepHtml = "";
+        const parts = botText.split(/Next step:|अगला कदम:/i);
+        if (parts.length > 1) {
+          botText = parts[0].trim();
+          nextStepHtml = `<span class="next-step-badge">Next step: ${escapeHtml(parts[1].trim())}</span>`;
+        }
+
+        let appRefBanner = "";
+        if (data.application_ref) {
+          appRefBanner = `
+            <div style="background: var(--success-bg); color: var(--success); padding: 8px; border-radius: 6px; margin-top: 8px; font-weight: 700;">
+              🎉 Application Submitted: ${data.application_ref}
+              <button onclick="document.getElementById('track-ref-no').value='${data.application_ref}'; trackApplication();" style="margin-left: 8px; padding: 2px 6px; font-size: 0.75rem;">Track It</button>
+            </div>
+          `;
+        }
+
+        chatContainer.innerHTML += `
+          <div class="msg bot">
+            ${escapeHtml(botText).replace(/\n/g, '<br>')}
+            ${nextStepHtml}
+            ${appRefBanner}
+          </div>
+        `;
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+
+        // Render suggested action pills
+        if (data.suggested_actions && data.suggested_actions.length) {
+          document.getElementById('chat-actions').innerHTML = data.suggested_actions.map(act =>
+            `<span class="action-pill" onclick="sendChatMessage('${escapeHtml(act)}')">${escapeHtml(act)}</span>`
+          ).join('');
+        }
+      } catch (err) {
+        chatContainer.innerHTML += `<div class="msg bot" style="color: var(--danger);">Error: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    // Voice Simulation / Audio Turn
+    async function simulateVoiceTurn() {
+      const chatContainer = document.getElementById('chat-messages');
+      const audioPlayer = document.getElementById('audio-player');
+
+      chatContainer.innerHTML += `<div class="msg user">🎤 <em>[Spoken voice audio transmitted to Sarvam STT...]</em></div>`;
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+
+      // Create dummy WAV blob
+      const header = new Uint8Array([82,73,70,70,44,0,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,64,31,0,0,128,62,0,0,2,0,16,0,100,97,116,97,0,0,0,0]);
+      const blob = new Blob([header], { type: 'audio/wav' });
+
+      const formData = new FormData();
+      formData.append('citizen_id', currentCitizen.id);
+      formData.append('file', blob, 'query.wav');
+      formData.append('session_id', activeSessionId);
+
+      try {
+        const res = await fetch('/api/v1/voice/turn', {
+          method: 'POST',
+          headers: { 'X-Citizen-Token': currentCitizen.token },
+          body: formData
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Voice turn failed");
+
+        chatContainer.innerHTML += `
+          <div class="msg user" style="background: #1e3a8a;">
+            🗣️ Recognized: "<em>${escapeHtml(data.transcript)}</em>"
+          </div>
+          <div class="msg bot">
+            ${escapeHtml(data.reply_text).replace(/\n/g, '<br>')}
+          </div>
+        `;
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+
+        if (data.audio_base64) {
+          audioPlayer.src = "data:audio/wav;base64," + data.audio_base64;
+          audioPlayer.style.display = "block";
+          audioPlayer.play().catch(e => console.log("Audio autoplay prevented", e));
+        }
+      } catch (err) {
+        chatContainer.innerHTML += `<div class="msg bot" style="color: var(--danger);">Voice turn error: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    // OFFICER: Load Stats Strip
+    async function loadOfficerStats() {
+      try {
+        const res = await fetch('/api/v1/officer/stats', {
+          headers: { 'X-Officer-Key': OFFICER_KEY }
+        });
+        if (!res.ok) throw new Error("Stats error");
+        const data = await res.json();
+        document.getElementById('stat-total').innerText = data.total_applications;
+        document.getElementById('stat-auto-pct').innerText = data.percent_auto_approved + '%';
+        document.getElementById('stat-review').innerText = data.status_counts['OFFICER_REVIEW'] || 0;
+        document.getElementById('stat-approved').innerText = data.status_counts['APPROVED'] || 0;
+        document.getElementById('stat-rejected').innerText = data.status_counts['REJECTED'] || 0;
+      } catch (err) {
+        console.error("Officer stats error", err);
+      }
+    }
+
+    // OFFICER: Load Queue Table
+    async function loadOfficerQueue() {
+      const statusFilter = document.getElementById('queue-filter-status').value;
+      const domainFilter = document.getElementById('queue-filter-domain').value;
+      const tbody = document.getElementById('officer-queue-table');
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--muted);">Loading queue...</td></tr>';
+
+      let url = '/api/v1/officer/queue?';
+      if (statusFilter) url += `status=${statusFilter}&`;
+      if (domainFilter) url += `domain=${domainFilter}&`;
+
+      try {
+        const res = await fetch(url, {
+          headers: { 'X-Officer-Key': OFFICER_KEY }
+        });
+        if (!res.ok) throw new Error("Queue load error");
+        const resData = await res.json();
+        const items = Array.isArray(resData) ? resData : (resData.items || []);
+        if (!items.length) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--muted);">No applications in queue matching filter.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = items.map(app => {
+          const badgeClass = app.status === 'AUTO_APPROVED' ? 'badge-auto' : (app.status === 'OFFICER_REVIEW' ? 'badge-review' : (app.status === 'APPROVED' ? 'badge-approved' : 'badge-rejected'));
+          return `
+            <tr>
+              <td><strong>${app.ref_no}</strong></td>
+              <td>Citizen #${app.citizen_id}</td>
+              <td><strong>${app.scheme_code}</strong> <span style="color:var(--muted)">(${app.domain})</span></td>
+              <td><span class="badge ${badgeClass}">${app.status}</span></td>
+              <td style="max-width: 320px; font-size: 0.8rem;">${escapeHtml(app.summary)}</td>
+              <td style="color: var(--muted); font-size: 0.8rem;">${new Date(app.created_at).toLocaleDateString()}</td>
+              <td>
+                <button class="btn-primary" onclick="openAppModal('${app.ref_no}')" style="padding: 4px 8px; font-size: 0.75rem;">
+                  Review & Decide
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="7" style="color: var(--danger);">Error loading queue: ${err.message}</td></tr>`;
+      }
+    }
+
+    // OFFICER: Open Application Detail Modal
+    async function openAppModal(refNo) {
+      currentModalRefNo = refNo;
+      const modal = document.getElementById('app-modal');
+      modal.classList.add('active');
+      document.getElementById('modal-app-ref').innerText = refNo;
+
+      try {
+        const res = await fetch(`/api/v1/officer/applications/${refNo}`, {
+          headers: { 'X-Officer-Key': OFFICER_KEY }
+        });
+        if (!res.ok) throw new Error("Failed to load details");
+        const app = await res.json();
+
+        document.getElementById('modal-app-scheme').innerText = app.scheme_code;
+        document.getElementById('modal-app-domain').innerText = app.domain;
+        document.getElementById('modal-app-citizen-id').innerText = '#' + app.citizen_id;
+
+        const badge = document.getElementById('modal-app-status-badge');
+        badge.innerText = app.status;
+        badge.className = 'badge ' + (app.status === 'AUTO_APPROVED' ? 'badge-auto' : (app.status === 'OFFICER_REVIEW' ? 'badge-review' : (app.status === 'APPROVED' ? 'badge-approved' : 'badge-rejected')));
+
+        // Populate criteria table
+        const critTbody = document.getElementById('modal-criteria-table');
+        const criteria = app.rule_report?.criteria_results || [];
+        if (!criteria.length) {
+          critTbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--muted);">No structured criteria available (missing documents).</td></tr>';
+        } else {
+          critTbody.innerHTML = criteria.map(c => `
+            <tr>
+              <td><code>${c.field}</code></td>
+              <td>${c.expected}</td>
+              <td><strong>${c.actual !== null ? c.actual : '-'}</strong></td>
+              <td><span class="badge ${c.passed ? 'badge-auto' : 'badge-missing'}">${c.passed ? 'PASS' : 'FAIL'}</span></td>
+              <td style="font-size: 0.8rem;">${escapeHtml(c.reason)}</td>
+              <td><code>${c.source_doc_id || 'vault'}</code></td>
+            </tr>
+          `).join('');
+        }
+
+        // Populate Audit logs
+        const auditDiv = document.getElementById('modal-audit-trail');
+        const logs = app.audit_logs || [];
+        if (!logs.length) {
+          auditDiv.innerHTML = '<em>No audit records logged.</em>';
+        } else {
+          auditDiv.innerHTML = logs.map(l => `
+            <div style="margin-bottom: 6px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;">
+              <strong>[${new Date(l.created_at).toLocaleTimeString()}]</strong>
+              <span style="color: var(--primary); font-weight: 600;">${l.actor}</span>:
+              <em>${l.action}</em> — ${JSON.stringify(l.details || {})}
+            </div>
+          `).join('');
+        }
+      } catch (err) {
+        alert("Error loading details: " + err.message);
+      }
+    }
+
+    function closeAppModal() {
+      document.getElementById('app-modal').classList.remove('active');
+    }
+
+    // Submit Officer Decision
+    async function submitOfficerDecision() {
+      const decisionAction = document.querySelector('input[name="officer-decision"]:checked').value;
+      const remarks = document.getElementById('officer-remarks').value.trim();
+
+      if (decisionAction === 'REJECT' && !remarks) {
+        alert("Officer remarks are strictly mandatory when rejecting an application.");
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/v1/officer/applications/${currentModalRefNo}/decision`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Officer-Key': OFFICER_KEY
+          },
+          body: JSON.stringify({
+            action: decisionAction,
+            remarks: remarks,
+            officer_id: "officer_karnataka_hq"
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Decision submission failed");
+        alert(`Application ${currentModalRefNo} marked as ${data.status}`);
+        closeAppModal();
+        loadOfficerStats();
+        loadOfficerQueue();
+      } catch (err) {
+        alert("Decision error: " + err.message);
+      }
+    }
+
+    // Reset Demo Action
+    async function triggerResetDemo() {
+      if (!confirm("Reset demo database back to initial state with all 3 seeded outcome personas?")) return;
+      const icon = document.getElementById('reset-icon');
+      icon.innerText = "⏳";
+      try {
+        const res = await fetch('/api/v1/demo/reset', {
+          method: 'POST',
+          headers: { 'X-Officer-Key': OFFICER_KEY }
+        });
+        if (!res.ok) throw new Error("Reset failed");
+        alert("Demo database reseeded successfully!");
+        await loginCitizen('9876543210');
+        loadOfficerStats();
+        loadOfficerQueue();
+      } catch (err) {
+        alert("Reset failed: " + err.message);
+      } finally {
+        icon.innerText = "🔄";
+      }
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // Initial Load
+    window.addEventListener('DOMContentLoaded', () => {
+      loginCitizen('9876543210');
+    });
+  </script>
+</body>
+</html>

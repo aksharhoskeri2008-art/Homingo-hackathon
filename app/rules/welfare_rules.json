@@ -1,0 +1,83 @@
+[
+  {
+    "code": "PENSION_SENIOR",
+    "name": "Senior Citizen Monthly Social Security Pension",
+    "domain": "welfare",
+    "required_docs": ["aadhaar", "income", "domicile"],
+    "user_inputs": ["employee_count", "commercial_zone"],
+    "criteria": [
+      {
+        "field": "annual_income",
+        "op": "lte",
+        "value": 200000,
+        "reason": "Annual family income must not exceed Rs 2,00,000"
+      },
+      {
+        "field": "state",
+        "op": "eq",
+        "value": "Karnataka",
+        "reason": "Applicant must reside in Karnataka"
+      },
+      {
+        "field": "years_resident",
+        "op": "gte",
+        "value": 10,
+        "reason": "Applicant must have at least 10 years of state residency"
+      },
+      {
+        "field": "age",
+        "op": "gte",
+        "value": 60,
+        "reason": "Applicant must be a senior citizen aged 60 years or above"
+      }
+    ]
+  },
+  {
+    "code": "RATION_BPL",
+    "name": "Priority Household Antyodaya BPL Food Security Card",
+    "domain": "welfare",
+    "required_docs": ["aadhaar", "income"],
+    "user_inputs": ["employee_count", "commercial_zone"],
+    "criteria": [
+      {
+        "field": "annual_income",
+        "op": "lte",
+        "value": 150000,
+        "reason": "Annual family income must be under the BPL ceiling of Rs 1,50,000"
+      },
+      {
+        "field": "state",
+        "op": "eq",
+        "value": "Karnataka",
+        "reason": "Applicant must reside in Karnataka"
+      }
+    ]
+  },
+  {
+    "code": "HOUSING_SUBSIDY",
+    "name": "Pradhan Mantri Awas Yojana Urban Housing Assistance",
+    "domain": "welfare",
+    "required_docs": ["aadhaar", "income", "domicile"],
+    "user_inputs": ["employee_count", "commercial_zone"],
+    "criteria": [
+      {
+        "field": "annual_income",
+        "op": "lte",
+        "value": 300000,
+        "reason": "Annual income must be within Economically Weaker Section limit of Rs 3,00,000"
+      },
+      {
+        "field": "state",
+        "op": "eq",
+        "value": "Karnataka",
+        "reason": "Applicant must be a permanent resident of Karnataka"
+      },
+      {
+        "field": "years_resident",
+        "op": "gte",
+        "value": 5,
+        "reason": "Applicant must have at least 5 years continuous state residence"
+      }
+    ]
+  }
+]

@@ -1,0 +1,294 @@
+"""Real-time voice WebSocket endpoint /api/v1/voice/ws."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import time
+
+from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
+from sqlalchemy import select
+
+from app.core.config import get_settings
+from app.core.security import verify_citizen_token
+import app.db.session as db_session
+from app.models.entities import Citizen
+from app.services.call_logger import CallLogger
+from app.voice.session import (
+    VoiceSession,
+    register_session,
+    unregister_session,
+)
+from app.voice.vad import VADEventType
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/v1/voice", tags=["Voice Realtime"])
+
+
+@router.websocket("/ws")
+async def voice_websocket(websocket: WebSocket) -> None:
+    """Real-time bidirectional voice assistant WebSocket endpoint."""
+    settings = get_settings()
+    await websocket.accept()
+
+    # Rule 1: Never accept tokens in query string or URL
+    if websocket.query_params.get("token"):
+        await websocket.send_text(
+            json.dumps(
+                {
+                    "type": "error",
+                    "code": "AUTH_FAILED",
+                    "message": "Token in query string is forbidden.",
+                }
+            )
+        )
+        await websocket.close(code=4401)
+        return
+
+    # Rule 2: First client message must be JSON auth within timeout
+    try:
+        raw_auth_msg = await asyncio.wait_for(
+            websocket.receive(),
+            timeout=float(getattr(settings, "WS_AUTH_TIMEOUT_SECONDS", 5.0)),
+        )
+    except asyncio.TimeoutError:
+        logger.warning("Voice WS: auth timeout after 5s")
+        await websocket.close(code=4408)
+        return
+    except Exception as exc:
+        logger.warning("Voice WS: receive error on auth: %s", exc)
+        await websocket.close(code=4401)
+        return
+
+    # Check for disconnect frame
+    if raw_auth_msg.get("type") == "websocket.disconnect":
+        return
+
+    text_data = raw_auth_msg.get("text")
+    if not text_data:
+        await websocket.send_text(
+            json.dumps({"type": "error", "code": "AUTH_FAILED", "message": "Expected JSON auth message."})
+        )
+        await websocket.close(code=4401)
+        return
+
+    try:
+        auth_payload = json.loads(text_data)
+    except Exception:
+        await websocket.send_text(
+            json.dumps({"type": "error", "code": "AUTH_FAILED", "message": "Malformed auth payload."})
+        )
+        await websocket.close(code=4401)
+        return
+
+    if auth_payload.get("type") != "auth" or not auth_payload.get("token"):
+        await websocket.send_text(
+            json.dumps(
+                {
+                    "type": "error",
+                    "code": "AUTH_FAILED",
+                    "message": "Invalid auth message structure.",
+                }
+            )
+        )
+        await websocket.close(code=4401)
+        return
+
+    # Verify citizen token
+    token = auth_payload["token"]
+    citizen_id = None
+    try:
+        citizen_id = verify_citizen_token(token)
+    except HTTPException:
+        citizen_id = None
+    except Exception:
+        citizen_id = None
+
+    if not citizen_id:
+        await websocket.send_text(
+            json.dumps(
+                {
+                    "type": "error",
+                    "code": "AUTH_FAILED",
+                    "message": "Citizen token verification failed or expired.",
+                }
+            )
+        )
+        await websocket.close(code=4401)
+        return
+
+    citizen = None
+    async with db_session.async_session_maker() as db:
+        res = await db.execute(select(Citizen).where(Citizen.id == citizen_id))
+        citizen = res.scalar_one_or_none()
+
+    if not citizen:
+        await websocket.send_text(
+            json.dumps(
+                {
+                    "type": "error",
+                    "code": "AUTH_FAILED",
+                    "message": "Citizen not found.",
+                }
+            )
+        )
+        await websocket.close(code=4401)
+        return
+
+    # Initialize VoiceSession
+    session = VoiceSession(
+        websocket=websocket,
+        citizen=citizen,
+        session_id=auth_payload.get("session_id"),
+        lang=auth_payload.get("lang"),
+        settings=settings,
+    )
+
+    # Enforce single active socket per citizen
+    old_session = register_session(session)
+    if old_session:
+        logger.info("Superseding previous active session for citizen %s", citizen.id)
+        await old_session.supersede()
+
+    # Send ready event
+    await session.send_json(
+        {
+            "type": "ready",
+            "session_id": session.session_id,
+            "lang": session.lang,
+            "sample_rate": 16000,
+        }
+    )
+
+    # Start call logging session
+    async with db_session.async_session_maker() as db_start:
+        await CallLogger.start_session(
+            db=db_start,
+            citizen=citizen,
+            channel="voice",
+            lang=session.lang,
+            session_id=session.session_id,
+        )
+
+    session_start_time = time.time()
+
+    try:
+        while True:
+            # Check maximum session duration
+            if time.time() - session_start_time > settings.WS_MAX_SESSION_SECONDS:
+                logger.info("WS session reached max session limit of %ss", settings.WS_MAX_SESSION_SECONDS)
+                await session.close(code=1000, reason="Max session duration exceeded.")
+                break
+
+            # Wait for next frame with idle timeout
+            try:
+                msg = await asyncio.wait_for(
+                    websocket.receive(),
+                    timeout=float(settings.WS_IDLE_TIMEOUT_SECONDS),
+                )
+            except asyncio.TimeoutError:
+                logger.info("WS session idle timeout after %ss", settings.WS_IDLE_TIMEOUT_SECONDS)
+                session.is_idle = True
+                await session.close(code=1000, reason="Idle timeout.")
+                break
+
+            msg_type = msg.get("type")
+            if msg_type == "websocket.disconnect":
+                logger.info("WS client disconnected cleanly")
+                break
+
+            session.touch()
+
+            # Handle binary PCM audio frame
+            pcm_bytes = msg.get("bytes")
+            if pcm_bytes is not None:
+                if len(pcm_bytes) > settings.WS_MAX_FRAME_BYTES:
+                    logger.warning("WS frame exceeded %s bytes, closing with 1009", settings.WS_MAX_FRAME_BYTES)
+                    await session.close(code=1009, reason="Frame size exceeded limit.")
+                    break
+
+                events = session.vad.process_pcm(pcm_bytes)
+                for event in events:
+                    if event.event_type == VADEventType.SPEECH_START:
+                        await session.send_json({"type": "vad_speech_start"})
+                        await session.handle_interrupt(reason="vad_speech_start")
+                    elif event.event_type == VADEventType.SPEECH_END:
+                        await session.send_json({"type": "vad_speech_end"})
+                        if event.audio_pcm:
+                            await session.trigger_turn(event.audio_pcm)
+                continue
+
+            # Handle text control frame
+            text_str = msg.get("text")
+            if text_str is not None:
+                if len(text_str.encode("utf-8")) > settings.WS_MAX_FRAME_BYTES:
+                    logger.warning("WS text frame exceeded %s bytes, closing with 1009", settings.WS_MAX_FRAME_BYTES)
+                    await session.close(code=1009, reason="Frame size exceeded limit.")
+                    break
+
+                try:
+                    payload = json.loads(text_str)
+                except Exception:
+                    # Return error event without closing
+                    await session.send_json(
+                        {
+                            "type": "error",
+                            "code": "INVALID_MESSAGE",
+                            "message": "Malformed JSON message.",
+                        }
+                    )
+                    continue
+
+                req_type = payload.get("type")
+                if req_type == "ping":
+                    await session.send_json({"type": "pong"})
+                elif req_type == "interrupt":
+                    await session.handle_interrupt(reason="user_interrupt")
+                elif req_type == "end_of_turn":
+                    pcm = session.vad.force_end_of_speech()
+                    if pcm:
+                        await session.send_json({"type": "vad_speech_end"})
+                        await session.trigger_turn(pcm)
+                elif req_type == "set_lang":
+                    new_lang = payload.get("lang")
+                    if new_lang:
+                        session.lang = new_lang
+                else:
+                    await session.send_json(
+                        {
+                            "type": "error",
+                            "code": "INVALID_MESSAGE",
+                            "message": f"Unknown message type '{req_type}'.",
+                        }
+                    )
+
+    except WebSocketDisconnect:
+        logger.info("WebSocket disconnected")
+    except Exception as exc:
+        logger.exception("Unexpected exception in voice WebSocket session: %s", exc)
+        try:
+            await session.send_json(
+                {
+                    "type": "error",
+                    "code": "INTERNAL",
+                    "message": "An internal error occurred.",
+                }
+            )
+            await session.close(code=1011)
+        except Exception:
+            pass
+    finally:
+        unregister_session(session)
+        await session.cleanup()
+        logger.info("Voice WS session terminated for citizen %s", citizen.id)
+
+        # End call session in CallLogger
+        end_reason = "disconnect"
+        if getattr(session, "is_superseded", False):
+            end_reason = "superseded"
+        elif getattr(session, "is_idle", False):
+            end_reason = "idle"
+        async with db_session.async_session_maker() as db_end:
+            await CallLogger.end_session(db_end, session_id=session.session_id, reason=end_reason)

@@ -1,0 +1,103 @@
+{
+  "note": "These thresholds are illustrative demo values for municipal trade licences, not real legal limits.",
+  "schemes": [
+    {
+      "code": "MSME_RETAIL_SHOP",
+      "name": "MSME Retail Enterprise Trade Licence",
+      "domain": "shop",
+      "required_docs": ["aadhaar", "shop_lease"],
+      "user_inputs": [
+        {
+          "field": "shop_name",
+          "type": "string",
+          "min_length": 2,
+          "max_length": 80,
+          "prompt_key": "shop.prompt_shop_name"
+        },
+        {
+          "field": "employee_count",
+          "type": "integer",
+          "min": 0,
+          "max": 500,
+          "prompt_key": "shop.prompt_employee_count"
+        },
+        {
+          "field": "commercial_zone",
+          "type": "boolean",
+          "prompt_key": "shop.prompt_commercial_zone"
+        }
+      ],
+      "criteria": [
+        {
+          "field": "area_sqft",
+          "op": "lte",
+          "value": 2000,
+          "reason": "Shop carpet area must not exceed 2,000 sq ft for MSME retail category"
+        },
+        {
+          "field": "employee_count",
+          "op": "lte",
+          "value": 50,
+          "reason": "Establishment must have at most 50 employees",
+          "source": "self_declared"
+        },
+        {
+          "field": "commercial_zone",
+          "op": "eq",
+          "value": true,
+          "reason": "Establishment must be located in a commercial zone",
+          "source": "self_declared"
+        }
+      ]
+    },
+    {
+      "code": "FOOD_STALL_PERMIT",
+      "name": "Municipal Food Stall & Kiosk Commercial Permit",
+      "domain": "shop",
+      "required_docs": ["aadhaar", "shop_lease"],
+      "user_inputs": [
+        {
+          "field": "shop_name",
+          "type": "string",
+          "min_length": 2,
+          "max_length": 80,
+          "prompt_key": "shop.prompt_shop_name"
+        },
+        {
+          "field": "employee_count",
+          "type": "integer",
+          "min": 0,
+          "max": 500,
+          "prompt_key": "shop.prompt_employee_count"
+        },
+        {
+          "field": "commercial_zone",
+          "type": "boolean",
+          "prompt_key": "shop.prompt_commercial_zone"
+        }
+      ],
+      "criteria": [
+        {
+          "field": "area_sqft",
+          "op": "lte",
+          "value": 500,
+          "reason": "Food stall or kiosk area must not exceed 500 sq ft"
+        },
+        {
+          "field": "employee_count",
+          "op": "lte",
+          "value": 10,
+          "reason": "Food stall staff count must not exceed 10 workers",
+          "source": "self_declared"
+        },
+        {
+          "field": "commercial_zone",
+          "op": "eq",
+          "value": true,
+          "reason": "Food stall must operate in a commercial zone",
+          "source": "self_declared"
+        }
+      ]
+    }
+  ]
+}

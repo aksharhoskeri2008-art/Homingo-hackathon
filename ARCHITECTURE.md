@@ -1,0 +1,26 @@
+- **Core Principle**: "Verify Once, Speak to Apply" — citizens verify credentials once into CitizenVault, then apply across government schemes via voice and chat.
+- **Technology Stack**:
+  - Python 3.12+ with FastAPI (async web framework) and Pydantic v2 (validation & serialization)
+  - SQLAlchemy 2.0 async with `aiosqlite` (asynchronous SQLite database engine)
+  - `google-genai` using `gemini-3.8-flash` (function calling, eligibility reasoning, conversational assist)
+  - `sarvamai` using `saaras:v3` STT (speech-to-text) and `bulbul:v4-flash` TTS (text-to-speech)
+- **Implemented Domains**:
+  - **CitizenVault & Verification**: Canonical schema (Aadhaar, Income, Domicile, Caste, Marksheet, Shop Lease), duplicate hash fraud checks, cross-doc name consistency, versioning.
+  - **Welfare Schemes (`welfare`)**: Deterministic rules (`PENSION_SENIOR`, `RATION_BPL`, `HOUSING_SUBSIDY`), structured criteria evaluation, expiration validation, auto-approval policy.
+  - **Student Scholarships (`scholarship`)**: Academic merit & income criteria (`POST_MATRIC_MERIT`, `FIRST_GEN_TECH`), cross-scheme document reuse.
+  - **Government Officer Dashboard**: Queue filtering, one-line AI summaries, full audit trail inspection, approval/rejection workflows with mandatory remarks, operational stats.
+  - **Assist & Voice Agents**: `POST /api/v1/assist` with Gemini tool calling, confirmation gating, and language localization; `POST /api/v1/voice/turn` with Sarvam STT -> assist -> TTS.
+  - **Access Control & Security**: Citizen token auth (`X-Citizen-Token`), Officer key auth (`X-Officer-Key`), consent tracking, PII masking, PII-scrubbing logging.
+- **Planned Domains**:
+  - **Shop Registration (`shop`)**: Conversational intake for municipal trade permits and business compliance.
+  - **Healthcare Setups (`health`)**: Clinic onboarding, slot booking, and local health benefit passes.
+- **Architecture Layout**:
+  - `app/api/v1`: REST routers (auth, documents, schemes, applications, officer, assist, voice)
+  - `app/core`: Configuration settings, security/JWT dependencies, PII redacting logger
+  - `app/db`: Async engine, session maker, base declarative model, database seeders
+  - `app/models`: SQLAlchemy ORM entities (Citizen, VerifiedDocument, Application, AuditLog, ConsentRecord, etc.)
+  - `app/schemas`: Pydantic models (canonical vault schemas, application, assist, voice, officer)
+  - `app/rules`: Canonical JSON rule definitions (`welfare_rules.json`, `scholarship_rules.json`)
+  - `app/services`: Rule engine, document verifier, vault service, consent service, assist service
+  - `app/voice`: Sarvam STT/TTS service pipeline and audio synthesis
+  - `tests`: Isolated test suite with session-scoped SQLite fixture (`conftest.py`)

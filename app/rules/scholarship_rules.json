@@ -1,0 +1,56 @@
+[
+  {
+    "code": "POST_MATRIC_MERIT",
+    "name": "Post-Matric Merit Cum Means Scholarship",
+    "domain": "scholarship",
+    "required_docs": ["aadhaar", "marksheet", "income"],
+    "user_inputs": ["employee_count", "commercial_zone"],
+    "criteria": [
+      {
+        "field": "percentage",
+        "op": "gte",
+        "value": 75.0,
+        "reason": "Minimum 75% marks required in the qualifying examination"
+      },
+      {
+        "field": "annual_income",
+        "op": "lte",
+        "value": 250000,
+        "reason": "Annual family income must not exceed Rs 2,50,000"
+      },
+      {
+        "field": "state",
+        "op": "eq",
+        "value": "Karnataka",
+        "reason": "Applicant must be a bona fide resident of Karnataka"
+      }
+    ]
+  },
+  {
+    "code": "FIRST_GEN_TECH",
+    "name": "First Generation Technical Education Incentive Award",
+    "domain": "scholarship",
+    "required_docs": ["aadhaar", "marksheet", "income"],
+    "user_inputs": ["employee_count", "commercial_zone"],
+    "criteria": [
+      {
+        "field": "percentage",
+        "op": "gte",
+        "value": 65.0,
+        "reason": "Minimum 65% aggregate required in previous academic examination"
+      },
+      {
+        "field": "annual_income",
+        "op": "lte",
+        "value": 350000,
+        "reason": "Family annual income must be within Rs 3,50,000"
+      },
+      {
+        "field": "state",
+        "op": "eq",
+        "value": "Karnataka",
+        "reason": "Candidate must belong to Karnataka"
+      }
+    ]
+  }
+]
