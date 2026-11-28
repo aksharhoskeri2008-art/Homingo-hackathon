@@ -6,10 +6,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.rate_limit import rate_limit
 from app.core.security import get_current_citizen
 from app.db.session import get_db
 from app.models.entities import Citizen
 from app.schemas.citizen import CitizenCreate, CitizenOut, CitizenVaultOut, ConsentCreate, ConsentOut, VerifiedDocOut
+from app.schemas.error import make_error_responses
 from app.services.consent_service import record_consent
 from app.services.vault_service import MAX_FILE_SIZE_BYTES, verify_and_store_document
 
@@ -17,10 +19,18 @@ logger = logging.getLogger(__name__)
 
 CHUNK_SIZE = 64 * 1024  # 64 KB chunk size for streaming file uploads
 
-router = APIRouter(prefix="/api/v1", tags=["Documents & Citizens"])
+router = APIRouter(prefix="/api/v1")
 
 
-@router.post("/citizens", response_model=CitizenOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/citizens",
+    response_model=CitizenOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Register a new citizen profile",
+    tags=["citizens"],
+    dependencies=[Depends(rate_limit("public", 60, 60, "ip"))],
+    responses=make_error_responses(400, 409, 422, 429),
+)
 async def create_citizen(
     payload: CitizenCreate,
     db: AsyncSession = Depends(get_db),
@@ -52,7 +62,15 @@ async def create_citizen(
     return CitizenOut.model_validate(citizen)
 
 
-@router.post("/citizens/{citizen_id}/consent", response_model=ConsentOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/citizens/{citizen_id}/consent",
+    response_model=ConsentOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Record citizen consent for profile and document verification",
+    tags=["citizens"],
+    dependencies=[Depends(rate_limit("citizen_general", 120, 60, "citizen"))],
+    responses=make_error_responses(401, 403, 404, 422, 429),
+)
 async def grant_consent(
     citizen_id: int,
     payload: ConsentCreate,
@@ -69,7 +87,14 @@ async def grant_consent(
     return ConsentOut.model_validate(consent)
 
 
-@router.post("/documents/verify", response_model=VerifiedDocOut)
+@router.post(
+    "/documents/verify",
+    response_model=VerifiedDocOut,
+    summary="Upload and verify a citizen document",
+    tags=["documents"],
+    dependencies=[Depends(rate_limit("doc_verify", 10, 60, "citizen"))],
+    responses=make_error_responses(400, 401, 403, 404, 409, 413, 422, 429, 500),
+)
 async def verify_document(
     citizen_id: int = Form(...),
     doc_type: str = Form(...),
@@ -106,6 +131,7 @@ async def verify_document(
             doc_type=doc_type,
             file_bytes=file_bytes,
             mime_type=mime_type,
+            filename=file.filename,
         )
     except ValueError as exc:
         err_msg = str(exc)
@@ -129,7 +155,14 @@ async def verify_document(
     return VerifiedDocOut.model_validate(doc)
 
 
-@router.get("/citizens/{citizen_id}/vault", response_model=CitizenVaultOut)
+@router.get(
+    "/citizens/{citizen_id}/vault",
+    response_model=CitizenVaultOut,
+    summary="Retrieve verified documents in citizen vault",
+    tags=["citizens"],
+    dependencies=[Depends(rate_limit("citizen_general", 120, 60, "citizen"))],
+    responses=make_error_responses(401, 403, 404, 422, 429),
+)
 async def get_citizen_vault_endpoint(
     citizen_id: int,
     current_citizen: Citizen = Depends(get_current_citizen),
@@ -160,4 +193,5 @@ async def get_citizen_vault_endpoint(
     return CitizenVaultOut(
         citizen=CitizenOut.model_validate(citizen),
         documents=verified_docs,
+        doc_ids=[d.id for d in verified_docs],
     )

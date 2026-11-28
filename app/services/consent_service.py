@@ -28,9 +28,11 @@ async def has_consent(
     purpose: str,
 ) -> bool:
     res = await db.execute(
-        select(ConsentRecord).where(
+        select(ConsentRecord)
+        .where(
             ConsentRecord.citizen_id == citizen_id,
             ConsentRecord.purpose == purpose,
         )
+        .limit(1)
     )
-    return res.scalar_one_or_none() is not None
+    return res.scalars().first() is not None

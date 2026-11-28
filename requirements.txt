@@ -5,9 +5,7 @@ greenlet
 aiosqlite
 pydantic-settings
 python-multipart
-google-genai
-sarvamai
+google-genai==3.6.1
+sarvamai==0.1.48
 websockets
-pytest
-pytest-asyncio
-httpx
+tzdata

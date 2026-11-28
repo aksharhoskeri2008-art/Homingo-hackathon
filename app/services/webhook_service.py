@@ -21,38 +21,12 @@ from app.models.entities import CallSession
 logger = logging.getLogger(__name__)
 
 
-def is_safe_webhook_url(url: str, demo_mode: bool) -> bool:
-    """Validate webhook URL against SSRF attacks.
-
-    In production (demo_mode=False):
-      - Scheme must be HTTPS
-      - Target IP must not be private, loopback, link-local, multicast, or reserved.
-    In demo mode (demo_mode=True):
-      - HTTP and HTTPS allowed, localhost and local IPs permitted for development.
-    """
-    try:
-        parsed = urllib.parse.urlparse(url)
-    except Exception:
-        return False
-
-    if not parsed.scheme or not parsed.hostname:
-        return False
-
+def _validate_parsed_url_and_ip(parsed: urllib.parse.ParseResult, demo_mode: bool, addr_infos: list[Any]) -> bool:
     if demo_mode:
-        # In demo mode, allow http://localhost, http://127.0.0.1, etc.
         return parsed.scheme in ("http", "https")
 
-    # Production mode: HTTPS strictly required
     if parsed.scheme.lower() != "https":
         logger.warning("Webhook URL rejected: HTTPS is required in production (got %s)", parsed.scheme)
-        return False
-
-    hostname = parsed.hostname
-    try:
-        # Resolve hostname to IP addresses
-        addr_infos = socket.getaddrinfo(hostname, None)
-    except Exception as exc:
-        logger.warning("Webhook URL hostname resolution failed for %s: %s", hostname, exc)
         return False
 
     for info in addr_infos:
@@ -66,12 +40,61 @@ def is_safe_webhook_url(url: str, demo_mode: bool) -> bool:
                 or ip.is_reserved
                 or ip.is_multicast
             ):
-                logger.warning("Webhook URL rejected: %s resolves to restricted IP %s", hostname, ip_str)
+                logger.warning("Webhook URL rejected: %s resolves to restricted IP %s", parsed.hostname, ip_str)
                 return False
         except ValueError:
             return False
-
     return True
+
+
+def is_safe_webhook_url(url: str, demo_mode: bool) -> bool:
+    """Validate webhook URL against SSRF attacks (sync)."""
+    try:
+        parsed = urllib.parse.urlparse(url)
+    except Exception:
+        return False
+
+    if not parsed.scheme or not parsed.hostname:
+        return False
+
+    if demo_mode:
+        return parsed.scheme in ("http", "https")
+
+    if parsed.scheme.lower() != "https":
+        return False
+
+    try:
+        addr_infos = socket.getaddrinfo(parsed.hostname, None)
+    except Exception as exc:
+        logger.warning("Webhook URL hostname resolution failed for %s: %s", parsed.hostname, exc)
+        return False
+
+    return _validate_parsed_url_and_ip(parsed, demo_mode, addr_infos)
+
+
+async def is_safe_webhook_url_async(url: str, demo_mode: bool) -> bool:
+    """Validate webhook URL against SSRF attacks (async, running getaddrinfo in thread)."""
+    try:
+        parsed = urllib.parse.urlparse(url)
+    except Exception:
+        return False
+
+    if not parsed.scheme or not parsed.hostname:
+        return False
+
+    if demo_mode:
+        return parsed.scheme in ("http", "https")
+
+    if parsed.scheme.lower() != "https":
+        return False
+
+    try:
+        addr_infos = await asyncio.to_thread(socket.getaddrinfo, parsed.hostname, None)
+    except Exception as exc:
+        logger.warning("Webhook URL hostname resolution failed for %s: %s", parsed.hostname, exc)
+        return False
+
+    return _validate_parsed_url_and_ip(parsed, demo_mode, addr_infos)
 
 
 async def deliver_webhook(session_id: str) -> bool:
@@ -89,7 +112,7 @@ async def deliver_webhook(session_id: str) -> bool:
             return False
 
         # Validate URL safety
-        if not is_safe_webhook_url(url, settings.DEMO_MODE):
+        if not await is_safe_webhook_url_async(url, settings.DEMO_MODE):
             logger.warning("Webhook delivery aborted: URL %s failed safety checks", url)
             call_session.webhook_status = "FAILED"
             await db.commit()

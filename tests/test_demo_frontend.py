@@ -40,12 +40,16 @@ async def test_demo_reset_and_personas():
         res_personas = await ac.get("/api/v1/demo/personas")
         assert res_personas.status_code == 200
         personas = res_personas.json()
-        assert len(personas) == 3
+        assert len(personas) >= 5
 
         keys = [p["key"] for p in personas]
         assert "auto_approved" in keys
         assert "officer_review" in keys
         assert "missing_docs" in keys
+        assert "shop_officer_review" in keys
+        assert "shop_missing_docs" in keys
+        assert "health_auto_approved" in keys
+        assert "health_appointment_booking" in keys
 
         statuses = [p["expected_status"] for p in personas]
         assert "AUTO_APPROVED" in statuses

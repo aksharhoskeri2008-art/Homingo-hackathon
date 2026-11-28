@@ -1,0 +1,180 @@
+### GovAI API Interactive Walkthrough (VS Code REST Client)
+# Configure your environment variables below
+@baseUrl = http://localhost:8000
+@officerKey = secret-officer-key-123
+
+### 1. Health Liveness Check
+GET {{baseUrl}}/health
+Accept: application/json
+
+### 2. Reset and Reseed Demo Database (Requires Officer Key)
+POST {{baseUrl}}/api/v1/demo/reset
+X-Officer-Key: {{officerKey}}
+Accept: application/json
+
+### 3. List Seeded Personas
+GET {{baseUrl}}/api/v1/demo/personas
+Accept: application/json
+
+### 4. Citizen Login (Aarav Gowda - Auto-approved Persona)
+# @name loginAarav
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "phone": "9876543210",
+  "otp": "123456"
+}
+
+### Capture Citizen Token from Login Response
+@citizenToken = {{loginAarav.response.body.token}}
+@citizenId = {{loginAarav.response.body.citizen.id}}
+
+### 5. Check Citizen Vault
+GET {{baseUrl}}/api/v1/citizens/{{citizenId}}/vault
+X-Citizen-Token: {{citizenToken}}
+Accept: application/json
+
+### 6. Grant Consent for Scheme Application
+POST {{baseUrl}}/api/v1/citizens/{{citizenId}}/consent
+X-Citizen-Token: {{citizenToken}}
+Content-Type: application/json
+
+{
+  "purpose": "welfare"
+}
+
+### 7. Upload and Verify Income Certificate
+POST {{baseUrl}}/api/v1/documents/verify
+X-Citizen-Token: {{citizenToken}}
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW
+
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="citizen_id"
+
+{{citizenId}}
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="doc_type"
+
+income
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="file"; filename="income_cert.png"
+Content-Type: image/png
+
+< ./fixtures/sample_income.png
+------WebKitFormBoundary7MA4YWxkTrZu0gW--
+
+### 8. Check Welfare Eligibility (RATION_BPL) -> Expect AUTO_APPROVED
+POST {{baseUrl}}/api/v1/welfare/check
+X-Citizen-Token: {{citizenToken}}
+Content-Type: application/json
+
+{
+  "citizen_id": {{citizenId}},
+  "scheme_code": "RATION_BPL"
+}
+
+### 9. Submit Application with Idempotency-Key
+# @name submitApp
+POST {{baseUrl}}/api/v1/applications
+X-Citizen-Token: {{citizenToken}}
+Idempotency-Key: idemp-app-aarav-001
+Content-Type: application/json
+
+{
+  "citizen_id": {{citizenId}},
+  "scheme_code": "RATION_BPL",
+  "domain": "welfare",
+  "form_data": {}
+}
+
+### Capture Application Reference Number
+@appRefNo = {{submitApp.response.body.ref_no}}
+
+### 10. Repeat Same Application with Same Idempotency-Key -> Expect 200 OK (Idempotent)
+POST {{baseUrl}}/api/v1/applications
+X-Citizen-Token: {{citizenToken}}
+Idempotency-Key: idemp-app-aarav-001
+Content-Type: application/json
+
+{
+  "citizen_id": {{citizenId}},
+  "scheme_code": "RATION_BPL",
+  "domain": "welfare",
+  "form_data": {}
+}
+
+### 11. Get Application Status by Reference Number
+GET {{baseUrl}}/api/v1/applications/{{appRefNo}}
+X-Citizen-Token: {{citizenToken}}
+Accept: application/json
+
+### 12. Search Healthcare Facilities Near Pincode 560001
+# @name searchFacilities
+GET {{baseUrl}}/api/v1/healthcare/facilities?pincode=560001&specialty=general_medicine&limit=5
+X-Citizen-Token: {{citizenToken}}
+Accept: application/json
+
+### 13. List Future Appointment Slots for Facility
+# @name listSlots
+GET {{baseUrl}}/api/v1/healthcare/facilities/1/slots?specialty=general_medicine
+X-Citizen-Token: {{citizenToken}}
+Accept: application/json
+
+### 14. Book Healthcare Appointment with Idempotency-Key
+# @name bookAppointment
+POST {{baseUrl}}/api/v1/healthcare/appointments
+X-Citizen-Token: {{citizenToken}}
+Idempotency-Key: idemp-med-aarav-001
+Content-Type: application/json
+
+{
+  "citizen_id": {{citizenId}},
+  "slot_id": 1,
+  "specialty": "general_medicine"
+}
+
+### Capture Appointment Reference Number
+@appointmentRefNo = {{bookAppointment.response.body.ref_no}}
+
+### 15. Get Appointment Details
+GET {{baseUrl}}/api/v1/healthcare/appointments/{{appointmentRefNo}}
+X-Citizen-Token: {{citizenToken}}
+Accept: application/json
+
+### 16. Cancel Booked Appointment
+POST {{baseUrl}}/api/v1/healthcare/appointments/{{appointmentRefNo}}/cancel
+X-Citizen-Token: {{citizenToken}}
+Accept: application/json
+
+### 17. Multilingual Chat Assist Turn
+POST {{baseUrl}}/api/v1/assist
+X-Citizen-Token: {{citizenToken}}
+Content-Type: application/json
+
+{
+  "citizen_id": {{citizenId}},
+  "message": "ನನಗೆ ಬಿಪಿಎಲ್ ರೇಷನ್ ಕಾರ್ಡ್ ಬಗ್ಗೆ ತಿಳಿಸಿ",
+  "lang": "kn",
+  "session_id": "test-chat-session-001"
+}
+
+### 18. Officer Dashboard: View Review Queue
+GET {{baseUrl}}/api/v1/officer/queue?limit=10&sort=oldest
+X-Officer-Key: {{officerKey}}
+Accept: application/json
+
+### 19. Officer Dashboard: SLA and Processing Statistics
+GET {{baseUrl}}/api/v1/officer/stats
+X-Officer-Key: {{officerKey}}
+Accept: application/json
+
+### 20. Officer Dashboard: List All Appointments
+GET {{baseUrl}}/api/v1/officer/appointments?limit=20
+X-Officer-Key: {{officerKey}}
+Accept: application/json
+
+### 21. Officer Dashboard: List Call Sessions
+GET {{baseUrl}}/api/v1/officer/calls?limit=10
+X-Officer-Key: {{officerKey}}
+Accept: application/json

@@ -2,9 +2,16 @@ import asyncio
 import os
 import tempfile
 from typing import AsyncGenerator
+
+# Ensure tests run with hermetic mock voice by default regardless of host .env
+os.environ["MOCK_VOICE"] = "true"
+
 import pytest
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from app.core.config import get_settings
+get_settings.cache_clear()
 
 import app.db.seed as db_seed
 import app.db.session as db_session
@@ -31,6 +38,8 @@ def _set_test_sqlite_pragmas(dbapi_connection, connection_record):
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA journal_mode=WAL")
     cursor.execute("PRAGMA busy_timeout=5000")
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.execute("PRAGMA synchronous=NORMAL")
     cursor.close()
 
 _test_async_session_maker = async_sessionmaker(
@@ -58,9 +67,12 @@ app.dependency_overrides[get_db] = _override_get_db
 
 @pytest.fixture(autouse=True)
 async def cleanup_background_and_sweeper():
+    from app.core.rate_limit import global_rate_limiter
+    global_rate_limiter.reset()
     yield
     from app.services.background import shutdown_background_tasks
     from app.services.call_sweeper import stop_call_sweeper
+    global_rate_limiter.reset()
     await shutdown_background_tasks()
     await stop_call_sweeper()
 

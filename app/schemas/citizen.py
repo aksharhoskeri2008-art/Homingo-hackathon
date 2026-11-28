@@ -13,10 +13,10 @@ PINCODE_REGEX = re.compile(r"^\d{6}$")
 
 
 class CitizenCreate(BaseModel):
-    full_name: str = Field(..., min_length=1, max_length=255)
-    phone: str = Field(...)
-    pincode: str = Field(...)
-    preferred_lang: str = Field(default="en")
+    full_name: str = Field(..., min_length=1, max_length=100, examples=["Aarav Gowda"])
+    phone: str = Field(..., pattern=r"^(?:\+91)?[6-9]\d{9}$", description="Indian 10-digit mobile number", examples=["9876543210"])
+    pincode: str = Field(..., pattern=r"^\d{6}$", description="6-digit postal pincode", examples=["560001"])
+    preferred_lang: str = Field(default="en", description="Preferred language code (en, hi, kn, ta, te)", examples=["kn"])
 
     @field_validator("phone")
     @classmethod
@@ -69,17 +69,21 @@ class CitizenOut(BaseModel):
 class VerifiedDocOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    citizen_id: int
-    doc_type: DocType
-    doc_hash: str
-    extracted_data: dict[str, Any]
-    confidence: float
-    status: DocStatus
-    source: str = "live"
-    warnings: list[str] = Field(default_factory=list)
-    is_current: bool = True
-    verified_at: Optional[datetime] = None
+    id: int = Field(..., description="Unique document ID in vault", examples=[101])
+    citizen_id: int = Field(..., description="ID of citizen who owns the document", examples=[1])
+    doc_type: DocType = Field(..., description="Canonical document type", examples=["income"])
+    doc_hash: str = Field(..., description="SHA-256 fingerprint of the uploaded file binary", examples=["e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"])
+    extracted_data: dict[str, Any] = Field(
+        ...,
+        description="Structured key-value fields extracted from document OCR",
+        examples=[{"annual_income": 120000, "state": "Karnataka", "applicant_name": "Aarav Gowda"}],
+    )
+    confidence: float = Field(..., description="Extraction confidence score from 0.0 to 1.0", examples=[0.95])
+    status: DocStatus = Field(..., description="Verification status (VERIFIED, NEEDS_REVIEW, REJECTED)", examples=["VERIFIED"])
+    source: str = Field("live", description="Extraction engine (mock, live)", examples=["live"])
+    warnings: list[str] = Field(default_factory=list, description="Quality or name matching warnings", examples=[[]])
+    is_current: bool = Field(True, description="Whether this is the active record for this doc_type", examples=[True])
+    verified_at: Optional[datetime] = Field(None, description="Timestamp when verification succeeded", examples=["2026-11-26T04:00:00Z"])
 
 
 class OfficerDocumentOut(VerifiedDocOut):
@@ -91,15 +95,30 @@ class CitizenVaultOut(BaseModel):
 
     citizen: CitizenOut
     documents: list[VerifiedDocOut] = Field(default_factory=list)
+    doc_ids: list[int] = Field(default_factory=list, description="IDs of documents in vault")
 
     @model_validator(mode="before")
     @classmethod
     def normalize_citizen_obj(cls, data: Any) -> Any:
         if hasattr(data, "full_name") and hasattr(data, "documents"):
+            docs = getattr(data, "documents", [])
+            doc_ids = [
+                getattr(d, "id", None) or (d.get("id") if isinstance(d, dict) else None)
+                for d in docs
+            ]
             return {
                 "citizen": data,
-                "documents": getattr(data, "documents", []),
+                "documents": docs,
+                "doc_ids": [i for i in doc_ids if i is not None],
             }
+        if isinstance(data, dict):
+            docs = data.get("documents", [])
+            doc_ids = data.get("doc_ids") or [
+                getattr(d, "id", None) or (d.get("id") if isinstance(d, dict) else None)
+                for d in docs
+            ]
+            data["doc_ids"] = [i for i in doc_ids if i is not None]
+            return data
         return data
 
 

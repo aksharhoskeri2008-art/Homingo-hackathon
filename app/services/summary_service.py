@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from app.core.config import get_settings
 from app.core.pii import mask_pii
 from app.models.entities import CallSession, CallTurn
+from app.services.gemini_resilience import call_with_resilience
 from app.services.rule_engine import load_rules
 
 logger = logging.getLogger(__name__)
@@ -193,14 +194,20 @@ async def generate_call_summary(session: CallSession, turns: list[CallTurn]) -> 
             f"Language: {session.lang}\n"
         )
 
-        response = await client.aio.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=CallSummarySchema,
-                temperature=0.1,
-            ),
+        async def _do_generate(model_name: str) -> Any:
+            return await client.aio.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=CallSummarySchema,
+                    temperature=0.1,
+                ),
+            )
+
+        response = await call_with_resilience(
+            _do_generate,
+            purpose="summary",
         )
 
         if response.text:

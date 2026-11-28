@@ -132,6 +132,34 @@ CANONICAL_ALL_FIELDS: dict[str, list[str]] = {
 # Derived / virtual fields supported in rule evaluation (e.g. calculated from dob, or self-declared user inputs)
 DERIVED_FIELDS: set[str] = {"age", "employee_count", "commercial_zone"}
 
+# Field precedence across document types: which document owns which field in verified_profile
+FIELD_PRECEDENCE: dict[str, list[str]] = {
+    "name": ["aadhaar", "shop_lease"],
+    "dob": ["aadhaar"],
+    "address": ["aadhaar", "domicile"],
+    "pincode": ["aadhaar"],
+    "id_last4": ["aadhaar"],
+    "gender": ["aadhaar"],
+    "state": ["domicile", "aadhaar"],
+    "years_resident": ["domicile"],
+    "annual_income": ["income"],
+    "issue_year": ["income"],
+    "issuer": ["income"],
+    "shop_address": ["shop_lease"],
+    "area_sqft": ["shop_lease"],
+    "owner_name": ["shop_lease"],
+    "shop_name": ["shop_lease"],
+    "commercial_tax_no": ["shop_lease"],
+    "property_id": ["shop_lease"],
+    "percentage": ["marksheet"],
+    "course": ["marksheet"],
+    "year": ["marksheet"],
+    "institution": ["marksheet"],
+    "roll_number": ["marksheet"],
+    "board": ["marksheet"],
+    "category": ["caste"],
+}
+
 
 def get_all_canonical_fields() -> set[str]:
     fields: set[str] = set(DERIVED_FIELDS)

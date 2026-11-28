@@ -19,6 +19,7 @@ from app.models.entities import (
     HealthcareFacility,
     VerifiedDocument,
 )
+from app.services.healthcare_slots import ensure_future_slots
 
 
 CITIZENS_DATA = [
@@ -189,7 +190,23 @@ CITIZENS_DATA = [
         "phone": "9876543213",
         "pincode": "560001",
         "preferred_lang": "en-IN",
-        "documents": [],
+        "documents": [
+            {
+                "doc_type": "aadhaar",
+                "doc_hash": "hash_aadhaar_david_9876543213",
+                "extracted_data": {
+                    "id_last4": "3213",
+                    "name": "David Fernandes",
+                    "dob": "1990-05-15",
+                    "gender": "M",
+                    "pincode": "560001",
+                    "state": "Karnataka",
+                    "address": "101, Brigade Road, Bengaluru, Karnataka - 560001",
+                },
+                "confidence": 0.98,
+                "status": "VERIFIED",
+            },
+        ],
     },
 ]
 
@@ -198,36 +215,43 @@ FACILITIES_DATA = [
         "name": "Shivajinagar Primary Health Centre",
         "facility_type": "PHC",
         "pincode": "560001",
-        "specialties": ["general", "maternal", "pediatrics"],
-        "slots_available": 20,
+        "specialties": ["general_medicine", "pediatrics", "gynecology"],
+        "slots_available": 0,
     },
     {
         "name": "Bowring Urban Community Health Centre",
         "facility_type": "CHC",
         "pincode": "560001",
-        "specialties": ["general", "dental", "maternal", "pediatrics"],
-        "slots_available": 35,
+        "specialties": ["general_medicine", "dental", "eye", "pediatrics"],
+        "slots_available": 0,
     },
     {
         "name": "Marathahalli Primary Health Centre",
         "facility_type": "PHC",
         "pincode": "560037",
-        "specialties": ["general", "pediatrics"],
-        "slots_available": 15,
+        "specialties": ["general_medicine", "pediatrics", "eye"],
+        "slots_available": 0,
     },
     {
         "name": "HAL Welfare Clinic",
         "facility_type": "CLINIC",
         "pincode": "560037",
-        "specialties": ["general", "dental"],
-        "slots_available": 10,
+        "specialties": ["general_medicine", "dental", "gynecology"],
+        "slots_available": 0,
     },
     {
         "name": "JP Nagar Community Health Centre",
         "facility_type": "CHC",
         "pincode": "560078",
-        "specialties": ["general", "maternal", "pediatrics", "dental"],
-        "slots_available": 25,
+        "specialties": ["general_medicine", "gynecology", "pediatrics", "dental"],
+        "slots_available": 0,
+    },
+    {
+        "name": "Sarakki Urban Health Clinic",
+        "facility_type": "CLINIC",
+        "pincode": "560078",
+        "specialties": ["general_medicine", "eye", "dental"],
+        "slots_available": 0,
     },
 ]
 
@@ -295,8 +319,8 @@ async def seed_database() -> None:
                     doc.is_current = True
                     doc.verified_at = now
 
-            # Ensure consent records exist for welfare, scholarship, and shop purposes
-            for purpose in ["welfare", "scholarship", "shop"]:
+            # Ensure consent records exist for welfare, scholarship, shop, health, and healthcare purposes
+            for purpose in ["welfare", "scholarship", "shop", "health", "healthcare"]:
                 c_res = await session.execute(
                     select(ConsentRecord).where(
                         ConsentRecord.citizen_id == citizen.id,
@@ -541,6 +565,7 @@ async def seed_database() -> None:
             for t in turns:
                 session.add(t)
 
+        await ensure_future_slots(session)
         await session.commit()
 
 

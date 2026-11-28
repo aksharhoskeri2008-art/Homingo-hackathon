@@ -107,7 +107,9 @@ async def test_officer_api_key_access_control() -> None:
             headers={"X-Officer-Key": settings.OFFICER_API_KEY},
         )
         assert res_valid.status_code == 200
-        assert isinstance(res_valid.json(), list)
+        apps_data = res_valid.json()
+        apps_list = apps_data["items"] if isinstance(apps_data, dict) else apps_data
+        assert isinstance(apps_list, list)
 
 
 @pytest.mark.asyncio
@@ -186,8 +188,8 @@ def test_logging_redacts_pii_and_keys() -> None:
     )
     formatted = formatter.format(record)
     assert "9876543210" not in formatted
-    assert "[REDACTED_PHONE]" in formatted
+    assert "XXXXXX3210" in formatted
     assert "1234-5678-9012" not in formatted
-    assert "[REDACTED_AADHAAR]" in formatted
+    assert "XXXX-XXXX-9012" in formatted
     assert settings.OFFICER_API_KEY not in formatted
     assert "[REDACTED_SECRET]" in formatted

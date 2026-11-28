@@ -14,7 +14,7 @@ from sqlalchemy.orm import selectinload
 from app.core.pii import EMAIL_REGEX, PAN_REGEX
 from app.models.entities import Application, AuditLog, Citizen
 from app.services.consent_service import has_consent, record_consent
-from app.services.rule_engine import evaluate_eligibility, load_rules
+from app.services.rule_engine import UserInputValidationError, evaluate_eligibility, load_rules
 from app.services.vault_service import get_citizen_vault
 
 _AUDIT_AADHAAR_REGEX = re.compile(r"(?<![\d+])\d{4}[-\s]?\d{4}[-\s]?(\d{4})(?!\d)")
@@ -123,19 +123,53 @@ async def create_application(
 
     # 5. Retrieve vault and evaluate rules
     vault = await get_citizen_vault(db, citizen.id)
+    if vault_doc_ids:
+        citizen_vault_ids = set(vault.get("doc_ids", []))
+        if not set(vault_doc_ids).issubset(citizen_vault_ids):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="One or more vault_doc_ids do not belong to citizen or do not exist",
+            )
     vault_profile = vault.get("verified_profile", {})
     vault_documents = vault.get("documents", [])
     verified_doc_types = [d["doc_type"] for d in vault_documents]
 
-    eval_result = evaluate_eligibility(
-        scheme_code=scheme_code,
-        vault_profile=vault_profile,
-        verified_doc_types=verified_doc_types,
-        extra_inputs=form_data,
-        vault_documents=vault_documents,
-    )
+    try:
+        eval_result = evaluate_eligibility(
+            scheme_code=scheme_code,
+            vault_profile=vault_profile,
+            verified_doc_types=verified_doc_types,
+            extra_inputs=form_data,
+            vault_documents=vault_documents,
+            profile_sources=vault.get("profile_sources"),
+        )
+    except UserInputValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"field": exc.field, "message": exc.message},
+        ) from exc
+
+    # If domain is shop and required user inputs are missing, reject with 422 and create no row
+    if resolved_domain == "shop" and eval_result.get("missing_inputs"):
+        missing = eval_result["missing_inputs"]
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": f"Missing required user inputs for shop scheme '{scheme_code}': {', '.join(missing)}",
+                "missing_inputs": missing,
+            },
+        )
+
     initial_status = eval_result["status"]
     linked_doc_ids = vault_doc_ids if vault_doc_ids else vault.get("doc_ids", [])
+
+    # Shop applications store only the validated user_inputs in form_data
+    if resolved_domain == "shop":
+        user_inputs_raw = target_scheme.get("user_inputs", [])
+        allowed_keys = {u["field"] if isinstance(u, dict) else u for u in user_inputs_raw}
+        stored_form_data = {k: v for k, v in (form_data or {}).items() if k in allowed_keys}
+    else:
+        stored_form_data = form_data or {}
 
     # 6. Generate unique ref_no with collision retry (up to 3 times)
     ref_no = None
@@ -156,7 +190,7 @@ async def create_application(
         citizen_id=citizen.id,
         domain=resolved_domain,
         scheme_code=scheme_code,
-        form_data=form_data or {},
+        form_data=stored_form_data,
         rule_report=eval_result,
         vault_doc_ids=linked_doc_ids,
         idempotency_key=idempotency_key,
@@ -177,6 +211,7 @@ async def create_application(
         "passed_rules_count": len(eval_result.get("passed_rules", [])),
         "failed_rules_count": len(eval_result.get("failed_rules", [])),
         "ignored_inputs": eval_result.get("ignored_inputs", []),
+        "self_declared_fields": eval_result.get("self_declared_fields", []),
         "transcript_snippet": mask_audit_text(transcript_snippet),
     }
 

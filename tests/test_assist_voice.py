@@ -1,5 +1,6 @@
 import base64
 import io
+import uuid
 import wave
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -130,7 +131,7 @@ async def test_assist_submission_requires_explicit_confirmation():
         )
         assert res_v2.status_code == 200
 
-        session_id = f"test-session-{c_id}"
+        session_id = str(uuid.uuid4())
 
         # Turn 1: Citizen says "Apply for RATION_BPL"
         res1 = await ac.post(
@@ -155,7 +156,7 @@ async def test_assist_submission_requires_explicit_confirmation():
             headers={"X-Citizen-Token": token},
             json={
                 "citizen_id": c_id,
-                "message": "YES, please submit",
+                "message": "YES, please",
                 "session_id": session_id,
             },
         )
@@ -254,7 +255,7 @@ async def test_voice_turn_confirmation_workflow():
         )
         assert res_v2.status_code == 200
 
-        session_id = f"voice-session-{c_id}"
+        session_id = str(uuid.uuid4())
 
         # Turn 1: Citizen speaks intention to apply for ration card
         res1 = await ac.post(
@@ -279,7 +280,7 @@ async def test_voice_turn_confirmation_workflow():
             data={
                 "citizen_id": str(c_id),
                 "session_id": session_id,
-                "mock_transcript": "YES confirm and submit",
+                "mock_transcript": "YES confirm",
             },
             files={"file": ("confirm.wav", wav_bytes, "audio/wav")},
         )

@@ -1,0 +1,6 @@
+-r requirements.txt
+Pillow>=10.0.0
+pytest
+pytest-asyncio
+ruff
+httpx

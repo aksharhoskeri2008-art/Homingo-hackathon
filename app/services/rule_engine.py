@@ -182,6 +182,7 @@ def evaluate_eligibility(
     verified_doc_types: list[str],
     extra_inputs: dict[str, Any] | None = None,
     vault_documents: list[dict[str, Any]] | None = None,
+    profile_sources: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     all_rules = load_rules()
     scheme = next((r for r in all_rules if r.get("code") == scheme_code), None)
@@ -192,6 +193,8 @@ def evaluate_eligibility(
             "status": "OFFICER_REVIEW",
             "recommendation": "OFFICER_REVIEW",
             "missing_docs": [],
+            "missing_inputs": [],
+            "self_declared_fields": [],
             "passed_rules": [],
             "failed_rules": [f"Unknown scheme code: {scheme_code}"],
             "criteria_results": [],
@@ -263,6 +266,7 @@ def evaluate_eligibility(
     user_inputs_raw = scheme.get("user_inputs") or []
     user_input_specs: dict[str, dict[str, Any]] = {}
     allowed_user_inputs: set[str] = set()
+    required_user_inputs: list[str] = []
 
     for item in user_inputs_raw:
         if isinstance(item, str):
@@ -270,13 +274,14 @@ def evaluate_eligibility(
         elif isinstance(item, dict) and "field" in item:
             f_name = item["field"]
             allowed_user_inputs.add(f_name)
+            required_user_inputs.append(f_name)
             user_input_specs[f_name] = item
 
     ignored_inputs: list[str] = []
 
     if extra_inputs:
         for k, v in extra_inputs.items():
-            if k in vault_profile or k in context:
+            if k in vault_profile or (k in context and k not in allowed_user_inputs):
                 # Verified vault value always wins; duplicate or derived vault key is ignored
                 ignored_inputs.append(k)
             elif k not in allowed_user_inputs:
@@ -290,6 +295,12 @@ def evaluate_eligibility(
                 else:
                     context[k] = v
 
+    # Missing user inputs check (required inputs absent from context after merging validated extra_inputs)
+    missing_inputs: list[str] = [
+        f for f in required_user_inputs
+        if context.get(f) is None or context.get(f) == ""
+    ]
+
     criteria_results: list[dict[str, Any]] = []
     passed_rules: list[str] = []
     failed_rules: list[str] = []
@@ -301,12 +312,21 @@ def evaluate_eligibility(
         reason = criterion.get("reason", "")
 
         actual_value = context.get(field)
-        source_doc = field_to_doc.get(field)
-        source_doc_id = (
-            (source_doc.get("id") if isinstance(source_doc, dict) else getattr(source_doc, "id", None))
-            if source_doc
-            else None
-        )
+        source_doc_id = None
+        if profile_sources:
+            source_doc_id = profile_sources.get(field)
+            if source_doc_id is None and field == "age":
+                source_doc_id = profile_sources.get("dob")
+            if source_doc_id is None and field == "state" and "address" in profile_sources:
+                source_doc_id = profile_sources.get("address")
+
+        if source_doc_id is None:
+            source_doc = field_to_doc.get(field)
+            source_doc_id = (
+                (source_doc.get("id") if isinstance(source_doc, dict) else getattr(source_doc, "id", None))
+                if source_doc
+                else None
+            )
 
         is_passed = False
         failure_msg = ""
@@ -337,15 +357,27 @@ def evaluate_eligibility(
         else:
             failed_rules.append(failure_msg)
 
+    # Identify self-declared fields that contributed to criteria
+    self_declared_fields = [
+        c["field"] for c in criteria_results
+        if c.get("source") == "self_declared"
+    ]
+
     # Decision policy:
     # 1. Missing docs -> MISSING_DOCS
-    # 2. Rule failure -> OFFICER_REVIEW with plain-language explanation (never auto-REJECT)
-    # 3. Document expired or low confidence -> OFFICER_REVIEW
-    # 4. All pass AND every source doc confidence >= 0.9 AND not expired -> AUTO_APPROVED
+    # 2. Missing user inputs -> NEEDS_INPUT (returned only when no docs missing)
+    # 3. Rule failure -> OFFICER_REVIEW with plain-language explanation (never auto-REJECT)
+    # 4. Document expired or low confidence -> OFFICER_REVIEW
+    # 5. All criteria pass but any self-declared criterion contributed -> OFFICER_REVIEW (never AUTO_APPROVED)
+    # 6. All criteria pass with valid high-confidence verified documents -> AUTO_APPROVED
     if missing_docs:
         status = "MISSING_DOCS"
         recommendation = "MISSING_DOCS"
         explanation = f"Missing required document(s): {', '.join(missing_docs)}. Please upload them to proceed."
+    elif missing_inputs:
+        status = "NEEDS_INPUT"
+        recommendation = "NEEDS_INPUT"
+        explanation = f"Missing required user input(s): {', '.join(missing_inputs)}. Please provide them to proceed."
     elif failed_rules:
         status = "OFFICER_REVIEW"
         recommendation = "OFFICER_REVIEW"
@@ -358,6 +390,11 @@ def evaluate_eligibility(
         status = "OFFICER_REVIEW"
         recommendation = "OFFICER_REVIEW"
         explanation = f"Forwarded for officer review due to document confidence below 0.90: {'; '.join(low_confidence_docs)}."
+    elif self_declared_fields:
+        status = "OFFICER_REVIEW"
+        recommendation = "OFFICER_REVIEW"
+        named_fields = ", ".join(sorted(list(set(self_declared_fields))))
+        explanation = f"All eligibility rules passed, but forwarded for officer review to verify self-declared field(s): {named_fields}."
     else:
         status = "AUTO_APPROVED"
         recommendation = "AUTO_APPROVED"
@@ -368,6 +405,8 @@ def evaluate_eligibility(
         "status": status,
         "recommendation": recommendation,
         "missing_docs": missing_docs,
+        "missing_inputs": missing_inputs,
+        "self_declared_fields": sorted(list(set(self_declared_fields))),
         "passed_rules": passed_rules,
         "failed_rules": failed_rules,
         "criteria_results": criteria_results,

@@ -1,16 +1,37 @@
 import json
 import logging
+from pathlib import Path
+import re
 from typing import Any
 
 from google import genai
 from google.genai import types
 
 from app.core.config import get_settings
+from app.services.gemini_resilience import call_with_resilience
 from app.schemas.vault_fields import CANONICAL_ALL_FIELDS, CANONICAL_REQUIRED_FIELDS
 
 logger = logging.getLogger(__name__)
 
 EXPECTED_KEYS: dict[str, list[str]] = CANONICAL_REQUIRED_FIELDS
+
+DEMO_DOCUMENTS_FILE = Path(__file__).resolve().parent.parent / "db" / "demo_documents.json"
+_DEMO_DOCUMENTS_CACHE: dict[str, dict[str, Any]] | None = None
+
+
+def _get_demo_documents() -> dict[str, dict[str, Any]]:
+    global _DEMO_DOCUMENTS_CACHE
+    if _DEMO_DOCUMENTS_CACHE is None:
+        if DEMO_DOCUMENTS_FILE.exists():
+            try:
+                with open(DEMO_DOCUMENTS_FILE, "r", encoding="utf-8") as f:
+                    _DEMO_DOCUMENTS_CACHE = json.load(f)
+            except Exception as e:
+                logger.warning("Failed to load demo_documents.json: %s", e)
+                _DEMO_DOCUMENTS_CACHE = {}
+        else:
+            _DEMO_DOCUMENTS_CACHE = {}
+    return _DEMO_DOCUMENTS_CACHE
 
 MOCK_EXTRACTIONS: dict[str, dict[str, Any]] = {
     "aadhaar": {
@@ -98,19 +119,66 @@ MOCK_EXTRACTIONS: dict[str, dict[str, Any]] = {
 }
 
 
-def _get_mock_extraction(doc_type: str, extra_warning: str | None = None) -> dict[str, Any]:
-    base = MOCK_EXTRACTIONS.get(
-        doc_type,
-        {
+def _apply_filename_hints(doc_type: str, fields: dict[str, Any], filename: str | None) -> None:
+    if not filename:
+        return
+    # income_95000.png overrides annual_income (digits only, validated against schema ge=0)
+    match_inc = re.search(r"income_(\d+)", filename, re.IGNORECASE)
+    if match_inc and doc_type == "income":
+        try:
+            val = int(match_inc.group(1))
+            if val >= 0:
+                fields["annual_income"] = val
+        except ValueError:
+            pass
+
+    # marksheet_72.png overrides percentage (digits only, validated against schema 0 <= pct <= 100)
+    match_mark = re.search(r"marksheet_(\d+)", filename, re.IGNORECASE)
+    if match_mark and doc_type == "marksheet":
+        try:
+            val = float(match_mark.group(1))
+            if 0.0 <= val <= 100.0:
+                fields["percentage"] = val
+        except ValueError:
+            pass
+
+
+def _get_mock_extraction(
+    doc_type: str,
+    extra_warning: str | None = None,
+    phone: str | None = None,
+    full_name: str | None = None,
+    filename: str | None = None,
+) -> dict[str, Any]:
+    demo_docs = _get_demo_documents()
+    base = None
+    if phone and phone in demo_docs and doc_type in demo_docs[phone]:
+        base = demo_docs[phone][doc_type]
+    elif doc_type in MOCK_EXTRACTIONS:
+        base = MOCK_EXTRACTIONS[doc_type]
+    else:
+        base = {
             "fields": {},
             "confidence": 0.5,
             "is_legible": True,
             "warnings": [f"Unrecognized doc_type: {doc_type}"],
             "source": "mock",
-        },
-    )
+        }
+
     result = json.loads(json.dumps(base))
     result["source"] = "mock"
+
+    # If full_name is provided, ensure name/owner_name matches citizen full_name
+    if full_name and isinstance(result.get("fields"), dict):
+        if "name" in result["fields"]:
+            result["fields"]["name"] = full_name
+        if "owner_name" in result["fields"]:
+            result["fields"]["owner_name"] = full_name
+
+    # Apply filename hints (e.g. income_95000.png -> annual_income=95000)
+    if isinstance(result.get("fields"), dict):
+        _apply_filename_hints(doc_type, result["fields"], filename)
+
     if extra_warning:
         result["warnings"].append(extra_warning)
     return result
@@ -120,7 +188,14 @@ async def extract_document_fields(
     file_bytes: bytes,
     mime_type: str,
     doc_type: str,
+    citizen: Any | None = None,
+    phone: str | None = None,
+    filename: str | None = None,
 ) -> dict[str, Any]:
+    if phone is None and citizen is not None:
+        phone = getattr(citizen, "phone", None)
+    full_name = getattr(citizen, "full_name", None) if citizen is not None else None
+
     settings = get_settings()
     api_key = (settings.GEMINI_API_KEY or "").strip()
     is_dummy_key = (
@@ -132,7 +207,12 @@ async def extract_document_fields(
 
     # Use mock data ONLY when DEMO_MODE=true is set
     if settings.DEMO_MODE and is_dummy_key:
-        return _get_mock_extraction(doc_type)
+        return _get_mock_extraction(
+            doc_type=doc_type,
+            phone=phone,
+            full_name=full_name,
+            filename=filename,
+        )
 
     if not api_key and not settings.DEMO_MODE:
         return {
@@ -162,12 +242,19 @@ async def extract_document_fields(
     try:
         client = genai.Client(api_key=api_key)
         part = types.Part.from_bytes(data=file_bytes, mime_type=mime_type)
-        response = await client.aio.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=[part, prompt],
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-            ),
+
+        async def _do_generate(model_name: str) -> Any:
+            return await client.aio.models.generate_content(
+                model=model_name,
+                contents=[part, prompt],
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                ),
+            )
+
+        response = await call_with_resilience(
+            _do_generate,
+            purpose="extraction",
         )
 
         raw_text = response.text or "{}"
@@ -179,9 +266,13 @@ async def extract_document_fields(
         is_legible = bool(parsed.get("is_legible", True))
         warnings = parsed.get("warnings") if isinstance(parsed.get("warnings"), list) else []
 
+        if fields:
+            _apply_filename_hints(doc_type, fields, filename)
+
         return {
             "fields": fields,
             "confidence": confidence,
+            "status": "VERIFIED" if (confidence >= 0.75 and is_legible and len(fields) > 0) else "PENDING",
             "is_legible": is_legible,
             "warnings": [str(w) for w in warnings],
             "source": "live",
@@ -190,11 +281,18 @@ async def extract_document_fields(
         logger.warning("Gemini document extraction failed: %s", exc)
         # NEVER return fabricated data on a real-mode failure
         if settings.DEMO_MODE:
-            return _get_mock_extraction(doc_type, extra_warning=f"Demo fallback due to: {exc}")
+            return _get_mock_extraction(
+                doc_type=doc_type,
+                extra_warning=f"Demo fallback due to: {exc}",
+                phone=phone,
+                full_name=full_name,
+                filename=filename,
+            )
         return {
             "fields": {},
             "confidence": 0.0,
+            "status": "PENDING",
             "is_legible": False,
-            "warnings": [f"Extraction failed in real mode: {exc}"],
+            "warnings": ["automatic reading temporarily unavailable, an officer will verify"],
             "source": "live",
         }

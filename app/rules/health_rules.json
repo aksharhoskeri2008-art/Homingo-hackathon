@@ -1,0 +1,25 @@
+{
+  "note": "Illustrative demo threshold values for health insurance subsidy, not real statutory limits.",
+  "schemes": [
+    {
+      "code": "AYUSHMAN_LITE",
+      "name": "Ayushman Bharat Lite Primary Care Subsidy",
+      "domain": "health",
+      "required_docs": ["aadhaar", "income"],
+      "criteria": [
+        {
+          "field": "annual_income",
+          "op": "lte",
+          "value": 500000,
+          "reason": "Annual family income must not exceed Rs 5,00,000"
+        },
+        {
+          "field": "state",
+          "op": "eq",
+          "value": "Karnataka",
+          "reason": "Applicant must reside in Karnataka"
+        }
+      ]
+    }
+  ]
+}

@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.rate_limit import rate_limit
 from app.core.security import get_current_citizen
 from app.db.session import get_db
 from app.models.entities import Application, AuditLog, Citizen, Notification
@@ -16,14 +17,23 @@ from app.schemas.application import (
     CitizenNotificationListPage,
     NotificationOut,
 )
+from app.schemas.error import make_error_responses
 from app.services.application_service import create_application
 from app.services.rule_engine import evaluate_eligibility
 from app.services.vault_service import get_citizen_vault
 
-router = APIRouter(prefix="/api/v1", tags=["Applications"])
+router = APIRouter(prefix="/api/v1")
 
 
-@router.post("/applications", response_model=ApplicationOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/applications",
+    response_model=ApplicationOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Submit a scheme benefit or license application",
+    tags=["applications"],
+    dependencies=[Depends(rate_limit("app_submission", 10, 60, "citizen"))],
+    responses=make_error_responses(400, 401, 403, 404, 409, 422, 429),
+)
 async def submit_application(
     payload: ApplicationCreate,
     response: Response,
@@ -57,7 +67,14 @@ async def submit_application(
     return ApplicationOut.model_validate(app)
 
 
-@router.get("/applications/{ref_no}", response_model=ApplicationOut)
+@router.get(
+    "/applications/{ref_no}",
+    response_model=ApplicationOut,
+    summary="Retrieve application status and history by reference number",
+    tags=["applications"],
+    dependencies=[Depends(rate_limit("citizen_general", 120, 60, "citizen"))],
+    responses=make_error_responses(401, 403, 404, 429),
+)
 async def get_application_status(
     ref_no: str,
     current_citizen: Citizen = Depends(get_current_citizen),
@@ -77,17 +94,24 @@ async def get_application_status(
             detail=f"Application with reference number '{ref_no}' not found",
         )
 
-    # Citizen can only view their own applications
+    # Citizen can only view their own applications (do not reveal existence to other citizens)
     if current_citizen.id != application.citizen_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Forbidden: You can only view your own application",
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Application with reference number '{ref_no}' not found",
         )
 
     return ApplicationOut.model_validate(application)
 
 
-@router.get("/citizens/{citizen_id}/applications", response_model=CitizenApplicationListPage)
+@router.get(
+    "/citizens/{citizen_id}/applications",
+    response_model=CitizenApplicationListPage,
+    summary="List paginated benefit applications for citizen",
+    tags=["citizens"],
+    dependencies=[Depends(rate_limit("citizen_general", 120, 60, "citizen"))],
+    responses=make_error_responses(401, 403, 422, 429),
+)
 async def list_citizen_applications(
     citizen_id: int,
     limit: int = Query(20, ge=1, le=100, description="Items per page (max 100)"),
@@ -129,7 +153,14 @@ async def list_citizen_applications(
     )
 
 
-@router.post("/applications/{ref_no}/documents-added", response_model=ApplicationOut)
+@router.post(
+    "/applications/{ref_no}/documents-added",
+    response_model=ApplicationOut,
+    summary="Re-evaluate application after new documents are uploaded",
+    tags=["applications"],
+    dependencies=[Depends(rate_limit("citizen_general", 120, 60, "citizen"))],
+    responses=make_error_responses(401, 403, 404, 409, 429),
+)
 async def recheck_documents_added(
     ref_no: str,
     current_citizen: Citizen = Depends(get_current_citizen),
@@ -174,6 +205,7 @@ async def recheck_documents_added(
         verified_doc_types=verified_doc_types,
         extra_inputs=application.form_data,
         vault_documents=vault_documents,
+        profile_sources=vault.get("profile_sources"),
     )
     new_status = eval_result["status"]
     previous_status = application.status
@@ -208,9 +240,18 @@ async def recheck_documents_added(
     return ApplicationOut.model_validate(refreshed)
 
 
-@router.get("/citizens/{citizen_id}/notifications", response_model=CitizenNotificationListPage)
+@router.get(
+    "/citizens/{citizen_id}/notifications",
+    response_model=CitizenNotificationListPage,
+    summary="List paginated notifications for citizen",
+    tags=["citizens"],
+    dependencies=[Depends(rate_limit("citizen_general", 120, 60, "citizen"))],
+    responses=make_error_responses(401, 403, 422, 429),
+)
 async def list_citizen_notifications(
     citizen_id: int,
+    limit: int = Query(20, ge=1, le=100, description="Items per page (max 100)"),
+    offset: int = Query(0, ge=0, description="Pagination offset"),
     current_citizen: Citizen = Depends(get_current_citizen),
     db: AsyncSession = Depends(get_db),
 ) -> CitizenNotificationListPage:
@@ -239,6 +280,8 @@ async def list_citizen_notifications(
         select(Notification)
         .where(Notification.citizen_id == citizen_id)
         .order_by(Notification.created_at.desc())
+        .limit(limit)
+        .offset(offset)
     )
     notifs = (await db.execute(stmt)).scalars().all()
 
@@ -246,10 +289,19 @@ async def list_citizen_notifications(
         items=[NotificationOut.model_validate(n) for n in notifs],
         total=total,
         unread_count=unread_count,
+        limit=limit,
+        offset=offset,
     )
 
 
-@router.post("/citizens/{citizen_id}/notifications/{id}/read", response_model=NotificationOut)
+@router.post(
+    "/citizens/{citizen_id}/notifications/{id}/read",
+    response_model=NotificationOut,
+    summary="Mark citizen notification as read",
+    tags=["citizens"],
+    dependencies=[Depends(rate_limit("citizen_general", 120, 60, "citizen"))],
+    responses=make_error_responses(401, 403, 404, 429),
+)
 async def mark_notification_as_read(
     citizen_id: int,
     id: int,

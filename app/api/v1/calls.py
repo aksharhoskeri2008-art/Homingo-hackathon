@@ -7,15 +7,25 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.rate_limit import rate_limit
 from app.core.security import get_current_citizen
 from app.db.session import get_db
-from app.models.entities import CallSession, Citizen
+from app.models.entities import CallSession, CallTurn, Citizen
+from app.schemas.call import CallEndResponse, CallSessionDetail, CallSessionListPage
+from app.schemas.error import make_error_responses
 from app.services.call_logger import CallLogger
 
-router = APIRouter(prefix="/api/v1/calls", tags=["Calls"])
+router = APIRouter(prefix="/api/v1/calls", tags=["calls"])
 
 
-@router.get("")
+@router.get(
+    "",
+    response_model=CallSessionListPage,
+    summary="List authenticated citizen's call history",
+    tags=["calls"],
+    dependencies=[Depends(rate_limit("citizen_general", 120, 60, "citizen"))],
+    responses=make_error_responses(401, 422, 429),
+)
 async def list_citizen_calls(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
@@ -27,17 +37,22 @@ async def list_citizen_calls(
     count_stmt = select(func.count(CallSession.id)).where(CallSession.citizen_id == current_citizen.id)
     total = (await db.execute(count_stmt)).scalar() or 0
 
-    # Query sessions
+    # Query sessions with turn count via scalar subquery
+    turn_count_subq = (
+        select(func.count(CallTurn.id))
+        .where(CallTurn.session_id == CallSession.id)
+        .correlate(CallSession)
+        .scalar_subquery()
+    )
     stmt = (
-        select(CallSession)
-        .options(selectinload(CallSession.turns))
+        select(CallSession, turn_count_subq.label("turn_count"))
         .where(CallSession.citizen_id == current_citizen.id)
         .order_by(CallSession.started_at.desc())
         .offset(offset)
         .limit(limit)
     )
     res = await db.execute(stmt)
-    sessions = res.scalars().all()
+    rows = res.all()
 
     items = [
         {
@@ -50,12 +65,12 @@ async def list_citizen_calls(
             "ended_at": s.ended_at.isoformat() if s.ended_at else None,
             "status": s.status,
             "end_reason": s.end_reason,
-            "turn_count": len(s.turns),
+            "turn_count": int(turn_count or 0),
             "summary": s.summary,
             "summary_status": s.summary_status,
             "webhook_status": s.webhook_status,
         }
-        for s in sessions
+        for s, turn_count in rows
     ]
 
     return {
@@ -66,7 +81,14 @@ async def list_citizen_calls(
     }
 
 
-@router.get("/{call_id}")
+@router.get(
+    "/{call_id}",
+    response_model=CallSessionDetail,
+    summary="Get call session details with conversation turns",
+    tags=["calls"],
+    dependencies=[Depends(rate_limit("citizen_general", 120, 60, "citizen"))],
+    responses=make_error_responses(401, 404, 429),
+)
 async def get_citizen_call(
     call_id: str,
     current_citizen: Citizen = Depends(get_current_citizen),
@@ -121,7 +143,14 @@ async def get_citizen_call(
     }
 
 
-@router.post("/{call_id}/end")
+@router.post(
+    "/{call_id}/end",
+    response_model=CallEndResponse,
+    summary="End an active call session",
+    tags=["calls"],
+    dependencies=[Depends(rate_limit("citizen_general", 120, 60, "citizen"))],
+    responses=make_error_responses(401, 404, 429),
+)
 async def end_citizen_call(
     call_id: str,
     current_citizen: Citizen = Depends(get_current_citizen),

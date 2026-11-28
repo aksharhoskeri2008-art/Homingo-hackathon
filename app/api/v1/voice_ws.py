@@ -6,6 +6,8 @@ import asyncio
 import json
 import logging
 import time
+from typing import Optional
+import uuid
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
@@ -13,8 +15,10 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.core.security import verify_citizen_token
 import app.db.session as db_session
-from app.models.entities import Citizen
+from app.models.entities import AssistSession, CallSession, Citizen
 from app.services.call_logger import CallLogger
+from app.voice.languages import LANGUAGES
+from app.voice.registry import get_active_voice_session, register_active_voice_session
 from app.voice.session import (
     VoiceSession,
     register_session,
@@ -31,6 +35,16 @@ router = APIRouter(prefix="/api/v1/voice", tags=["Voice Realtime"])
 async def voice_websocket(websocket: WebSocket) -> None:
     """Real-time bidirectional voice assistant WebSocket endpoint."""
     settings = get_settings()
+
+    # Rule 0: Reject disallowed WebSocket origin when DEMO_MODE is False
+    origin = websocket.headers.get("origin")
+    if not settings.DEMO_MODE and origin:
+        allowed_ws = settings.get_ws_allowed_origins()
+        if origin not in allowed_ws:
+            logger.warning("Voice WS: refused origin '%s' (not in WS_ALLOWED_ORIGINS)", origin)
+            await websocket.close(code=4403)
+            return
+
     await websocket.accept()
 
     # Rule 1: Never accept tokens in query string or URL
@@ -137,44 +151,81 @@ async def voice_websocket(websocket: WebSocket) -> None:
         await websocket.close(code=4401)
         return
 
-    # Initialize VoiceSession
-    session = VoiceSession(
-        websocket=websocket,
-        citizen=citizen,
-        session_id=auth_payload.get("session_id"),
-        lang=auth_payload.get("lang"),
-        settings=settings,
-    )
+    # Validate session_id candidate or generate new UUID
+    raw_sid = auth_payload.get("session_id")
+    session_id: str
+    validated = False
+    if raw_sid:
+        try:
+            cand_uuid = str(uuid.UUID(str(raw_sid)))
+            async with db_session.async_session_maker() as db_val:
+                cs = await db_val.get(CallSession, cand_uuid)
+                ass = await db_val.get(AssistSession, cand_uuid)
+                if cs is not None and cs.citizen_id != citizen.id:
+                    logger.warning(
+                        "Voice WS: citizen %s attempted to use CallSession %s belonging to citizen %s",
+                        citizen.id,
+                        cand_uuid,
+                        cs.citizen_id,
+                    )
+                elif ass is not None and ass.citizen_id != citizen.id:
+                    logger.warning(
+                        "Voice WS: citizen %s attempted to use AssistSession %s belonging to citizen %s",
+                        citizen.id,
+                        cand_uuid,
+                        ass.citizen_id,
+                    )
+                else:
+                    session_id = cand_uuid
+                    validated = True
+        except (ValueError, TypeError, AttributeError):
+            logger.warning("Voice WS: invalid UUID session_id candidate '%s'", raw_sid)
 
-    # Enforce single active socket per citizen
-    old_session = register_session(session)
-    if old_session:
-        logger.info("Superseding previous active session for citizen %s", citizen.id)
-        await old_session.supersede()
+    if not validated:
+        session_id = str(uuid.uuid4())
 
-    # Send ready event
-    await session.send_json(
-        {
-            "type": "ready",
-            "session_id": session.session_id,
-            "lang": session.lang,
-            "sample_rate": 16000,
-        }
-    )
-
-    # Start call logging session
-    async with db_session.async_session_maker() as db_start:
-        await CallLogger.start_session(
-            db=db_start,
+    session: Optional[VoiceSession] = None
+    try:
+        # Initialize VoiceSession with validated session_id
+        session = VoiceSession(
+            websocket=websocket,
             citizen=citizen,
-            channel="voice",
-            lang=session.lang,
-            session_id=session.session_id,
+            session_id=session_id,
+            lang=auth_payload.get("lang"),
+            settings=settings,
         )
 
-    session_start_time = time.time()
+        # Enforce single active socket per citizen
+        old_session = register_session(session)
+        if old_session:
+            logger.info("Superseding previous active session for citizen %s", citizen.id)
+            await old_session.supersede()
 
-    try:
+        # Register in active voice push registry
+        register_active_voice_session(session.session_id, session)
+
+        # Start call logging session
+        async with db_session.async_session_maker() as db_start:
+            await CallLogger.start_session(
+                db=db_start,
+                citizen=citizen,
+                channel="voice",
+                lang=session.lang,
+                session_id=session.session_id,
+            )
+
+        # Send ready event with the actual session_id used
+        await session.send_json(
+            {
+                "type": "ready",
+                "session_id": session.session_id,
+                "lang": session.lang,
+                "sample_rate": 16000,
+            }
+        )
+
+        session_start_time = time.time()
+
         while True:
             # Check maximum session duration
             if time.time() - session_start_time > settings.WS_MAX_SESSION_SECONDS:
@@ -253,8 +304,17 @@ async def voice_websocket(websocket: WebSocket) -> None:
                         await session.trigger_turn(pcm)
                 elif req_type == "set_lang":
                     new_lang = payload.get("lang")
-                    if new_lang:
-                        session.lang = new_lang
+                    clean_code = str(new_lang).strip().lower().split("-")[0].split("_")[0] if new_lang else ""
+                    if not clean_code or clean_code not in LANGUAGES:
+                        await session.send_json(
+                            {
+                                "type": "error",
+                                "code": "INVALID_LANG",
+                                "message": f"Unsupported language '{new_lang}'.",
+                            }
+                        )
+                    else:
+                        session.lang = clean_code
                 else:
                     await session.send_json(
                         {
@@ -268,27 +328,50 @@ async def voice_websocket(websocket: WebSocket) -> None:
         logger.info("WebSocket disconnected")
     except Exception as exc:
         logger.exception("Unexpected exception in voice WebSocket session: %s", exc)
-        try:
-            await session.send_json(
-                {
-                    "type": "error",
-                    "code": "INTERNAL",
-                    "message": "An internal error occurred.",
-                }
-            )
-            await session.close(code=1011)
-        except Exception:
-            pass
+        if session is not None:
+            try:
+                await session.send_json(
+                    {
+                        "type": "error",
+                        "code": "INTERNAL",
+                        "message": "An internal error occurred.",
+                    }
+                )
+                await session.close(code=1011)
+            except Exception:
+                pass
     finally:
-        unregister_session(session)
-        await session.cleanup()
-        logger.info("Voice WS session terminated for citizen %s", citizen.id)
+        if session is not None:
+            # 1. Unregister active session
+            try:
+                unregister_session(session)
+            except Exception as exc:
+                logger.warning("Voice WS: error during unregister_session: %s", exc)
 
-        # End call session in CallLogger
-        end_reason = "disconnect"
-        if getattr(session, "is_superseded", False):
-            end_reason = "superseded"
-        elif getattr(session, "is_idle", False):
-            end_reason = "idle"
-        async with db_session.async_session_maker() as db_end:
-            await CallLogger.end_session(db_end, session_id=session.session_id, reason=end_reason)
+            # 2. Session cleanup
+            try:
+                await session.cleanup()
+                logger.info("Voice WS session terminated for citizen %s", citizen.id)
+            except Exception as exc:
+                logger.warning("Voice WS: error during session.cleanup: %s", exc)
+
+            # 3. End call session in CallLogger if no other live VoiceSession is registered
+            try:
+                active_ws = get_active_voice_session(session.session_id)
+                if active_ws is None or active_ws is session:
+                    end_reason = "disconnect"
+                    if getattr(session, "is_superseded", False):
+                        end_reason = "superseded"
+                    elif getattr(session, "is_idle", False):
+                        end_reason = "idle"
+                    async with db_session.async_session_maker() as db_end:
+                        await CallLogger.end_session(
+                            db_end,
+                            session_id=session.session_id,
+                            reason=end_reason,
+                            citizen_id=citizen.id,
+                        )
+                else:
+                    logger.info("Voice WS: skipping end_session for %s because another live session is registered", session.session_id)
+            except Exception as exc:
+                logger.warning("Voice WS: error during CallLogger.end_session: %s", exc)

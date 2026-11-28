@@ -17,6 +17,7 @@ from fastapi import WebSocket
 from starlette.websockets import WebSocketState
 
 from app.core.config import Settings, get_settings
+from app.core.guardrails import sanitize_input_text
 import app.db.session as db_session
 from app.models.entities import Citizen
 from app.services.assist_service import AssistService
@@ -32,7 +33,8 @@ from app.voice.providers import (
     get_stt_provider,
     get_tts_provider,
 )
-from app.voice.registry import register_active_voice_session, unregister_active_voice_session
+from app.voice.rate_limit import check_and_record_voice_turn
+from app.voice.registry import unregister_active_voice_session
 from app.voice.vad import EnergyVAD, VADProvider
 from app.voice.voice_service import split_into_sentences
 
@@ -89,18 +91,19 @@ class VoiceSession:
 
         self.assist_service = AssistService()
 
-        # Turn & Rate Limiting
+        # Turn, Lock, Rate Limiting & Events
+        self.audio_lock = asyncio.Lock()
+        self.current_sentence_index: int = 0
+        self.pending_events: list[dict[str, Any]] = []
         self.turn_times: deque[float] = deque()
         self.current_turn_task: Optional[asyncio.Task] = None
+        self.assist_task: Optional[asyncio.Task] = None
         self.current_phase: str = "idle"  # "idle", "stt", "llm", "tts"
         self.is_closed: bool = False
         self.is_superseded: bool = False
         self.is_idle: bool = False
         self.created_at: float = time.time()
         self.last_activity: float = time.time()
-
-        # Register in active voice session registry for mid-call push events
-        register_active_voice_session(self.session_id, self)
 
     def touch(self) -> None:
         """Update last activity timestamp."""
@@ -124,55 +127,61 @@ class VoiceSession:
         sentences = split_into_sentences(text)
         if not sentences and text:
             sentences = [text]
-        for idx, sentence in enumerate(sentences):
-            audio_b64 = ""
-            try:
-                audio_b64 = await self.tts_provider.synthesize(sentence, self.lang)
-            except Exception as exc:
-                logger.warning("TTS push message synthesis failed: %s", exc)
+        async with self.audio_lock:
+            for sentence in sentences:
+                idx = self.current_sentence_index
+                self.current_sentence_index += 1
+                audio_b64 = ""
+                try:
+                    audio_b64 = await self.tts_provider.synthesize(sentence, self.lang)
+                except Exception as exc:
+                    logger.warning("TTS push message synthesis failed: %s", exc)
 
-            await self.send_json(
-                {
-                    "type": "assistant_text",
-                    "text": sentence,
-                    "sentence_index": idx,
-                }
-            )
-            if audio_b64:
                 await self.send_json(
                     {
-                        "type": "audio_chunk",
-                        "base64": audio_b64,
+                        "type": "assistant_text",
+                        "text": sentence,
                         "sentence_index": idx,
-                        "format": "audio/wav",
                     }
                 )
+                if audio_b64:
+                    await self.send_json(
+                        {
+                            "type": "audio_chunk",
+                            "base64": audio_b64,
+                            "sentence_index": idx,
+                            "format": "audio/wav",
+                        }
+                    )
 
     def check_turn_rate_limit(self) -> bool:
-        """Enforce maximum of 20 turns per minute per citizen."""
-        now = time.time()
-        while self.turn_times and now - self.turn_times[0] > 60:
-            self.turn_times.popleft()
-        if len(self.turn_times) >= 20:
-            return False
-        self.turn_times.append(now)
-        return True
+        """Enforce maximum of 20 turns per minute per citizen across HTTP and WS."""
+        return check_and_record_voice_turn(self.citizen.id)
 
     async def handle_interrupt(self, reason: str = "user_interrupt") -> None:
         """Cancel active turn on speech start or explicit interrupt."""
+        if self.assist_task and not self.assist_task.done():
+            self.assist_task.cancel()
+        self.assist_task = None
+
         if self.current_turn_task and not self.current_turn_task.done():
             phase = self.current_phase
             logger.info("Interrupting turn in phase '%s' (reason: %s)", phase, reason)
             task = self.current_turn_task
             self.current_turn_task = None
             task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
+            with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
 
             if phase == "tts" or reason == "user_interrupt":
                 await self.send_json({"type": "interrupted"})
 
         self.current_phase = "idle"
+
+        # Flush any pending events (e.g. from shielded submit)
+        while self.pending_events:
+            evt = self.pending_events.pop(0)
+            await self.send_json(evt)
 
     async def trigger_turn(self, pcm_bytes: bytes) -> None:
         """Start a new turn in background as an asyncio.Task owned by the session."""
@@ -208,6 +217,7 @@ class VoiceSession:
             )
             return
 
+        self.current_sentence_index = 0
         turn_id = str(uuid.uuid4())
         t_start = time.perf_counter()
         stt_ms = 0.0
@@ -226,6 +236,7 @@ class VoiceSession:
             transcript = await self.stt_provider.transcribe(
                 wav_bytes, filename="audio.wav", lang=self.lang
             )
+            transcript = sanitize_input_text(transcript)
             stt_ms = (time.perf_counter() - t_stt0) * 1000
         except VoiceError as ve:
             logger.warning("Voice STT error: %s", ve)
@@ -243,29 +254,32 @@ class VoiceSession:
                 }
             )
             # Send spoken friendly prompt from catalog
-            fallback_text = t("voice.stt_error_reply", self.lang)
+            fallback_text = t("voice.stt_failed", self.lang)
             self.current_phase = "tts"
-            try:
-                err_audio = await self.tts_provider.synthesize(fallback_text, self.lang)
-            except Exception:
-                err_audio = ""
+            async with self.audio_lock:
+                idx = self.current_sentence_index
+                self.current_sentence_index += 1
+                try:
+                    err_audio = await self.tts_provider.synthesize(fallback_text, self.lang)
+                except Exception:
+                    err_audio = ""
 
-            await self.send_json(
-                {
-                    "type": "assistant_text",
-                    "text": fallback_text,
-                    "sentence_index": 0,
-                }
-            )
-            if err_audio:
                 await self.send_json(
                     {
-                        "type": "audio_chunk",
-                        "base64": err_audio,
-                        "sentence_index": 0,
-                        "format": "audio/wav",
+                        "type": "assistant_text",
+                        "text": fallback_text,
+                        "sentence_index": idx,
                     }
                 )
+                if err_audio:
+                    await self.send_json(
+                        {
+                            "type": "audio_chunk",
+                            "base64": err_audio,
+                            "sentence_index": idx,
+                            "format": "audio/wav",
+                        }
+                    )
             self.current_phase = "idle"
             return
 
@@ -273,25 +287,27 @@ class VoiceSession:
         await self.send_json({"type": "transcript", "text": transcript, "final": True})
 
         # Audit log user turn
-        async with db_session.async_session_maker() as db_log:
-            await CallLogger.log_turn(
-                db=db_log,
-                session_id=self.session_id,
-                role="user",
-                text=transcript,
-                source="voice_ws",
-            )
+        async def _log_user():
+            async with db_session.async_session_maker() as db_log:
+                await CallLogger.log_turn(
+                    db=db_log,
+                    session_id=self.session_id,
+                    role="user",
+                    text=transcript,
+                    source="voice_ws",
+                    citizen_id=self.citizen.id,
+                )
+
+        await asyncio.shield(_log_user())
 
         # Phase 2: LLM / Assist Service
         self.current_phase = "llm"
         assist_res: Optional[dict[str, Any]] = None
 
-        assist_task = asyncio.create_task(self._run_assist(transcript))
+        self.assist_task = asyncio.create_task(self._run_assist(transcript))
         try:
-            assist_res = await asyncio.shield(assist_task)
+            assist_res = await self.assist_task
         except asyncio.CancelledError:
-            with contextlib.suppress(BaseException):
-                await assist_task
             self.current_phase = "idle"
             raise
         except Exception as exc:
@@ -305,6 +321,8 @@ class VoiceSession:
             )
             self.current_phase = "idle"
             return
+        finally:
+            self.assist_task = None
 
         if not assist_res:
             self.current_phase = "idle"
@@ -314,52 +332,80 @@ class VoiceSession:
         if assist_res.get("session_id"):
             self.session_id = assist_res["session_id"]
 
+        reply_text = assist_res.get("reply", "").strip()
+        app_ref = assist_res.get("application_ref")
+
         # Check if an application was submitted
-        if assist_res.get("application_ref"):
+        if app_ref:
+            self.pending_events = [
+                e for e in self.pending_events
+                if not (e.get("type") == "application_submitted" and e.get("ref_no") == app_ref)
+            ]
             await self.send_json(
                 {
                     "type": "application_submitted",
-                    "ref_no": assist_res["application_ref"],
+                    "ref_no": app_ref,
                 }
             )
 
+        # Audit log assistant turn immediately when assist result is ready, BEFORE TTS streaming starts
+        async def _log_assistant(l_dict: dict[str, Any]):
+            async with db_session.async_session_maker() as db_log:
+                await CallLogger.log_turn(
+                    db=db_log,
+                    session_id=self.session_id,
+                    role="assistant",
+                    text=reply_text,
+                    source="voice_ws",
+                    tool_calls=assist_res.get("tool_calls", []),
+                    application_ref=app_ref,
+                    latency_ms=l_dict,
+                    citizen_id=self.citizen.id,
+                )
+
+        if not assist_res.get("logged_turn"):
+            # Initial log without final TTS latency
+            await asyncio.shield(_log_assistant({"stt": round(stt_ms, 2)}))
+
         # Phase 3: TTS & Streaming
         self.current_phase = "tts"
-        reply_text = assist_res.get("reply", "").strip()
         sentences = split_into_sentences(reply_text)
         if not sentences and reply_text:
             sentences = [reply_text]
 
-        for idx, sentence in enumerate(sentences):
-            if idx == 0:
-                first_text_ms = (time.perf_counter() - t_start) * 1000
+        async with self.audio_lock:
+            for sentence in sentences:
+                idx = self.current_sentence_index
+                self.current_sentence_index += 1
+                if idx == 0:
+                    first_text_ms = (time.perf_counter() - t_start) * 1000
 
-            # Synthesize sentence
-            audio_b64 = ""
-            try:
-                audio_b64 = await self.tts_provider.synthesize(sentence, self.lang)
-            except Exception as exc:
-                logger.warning("TTS sentence synthesis failed: %s", exc)
+                # Synthesize sentence
+                audio_b64 = ""
+                try:
+                    audio_b64 = await self.tts_provider.synthesize(sentence, self.lang)
+                except Exception as exc:
+                    logger.warning("TTS sentence synthesis failed: %s", exc)
 
-            if idx == 0 and audio_b64:
-                first_audio_ms = (time.perf_counter() - t_start) * 1000
+                if idx == 0 and audio_b64:
+                    first_audio_ms = (time.perf_counter() - t_start) * 1000
 
-            await self.send_json(
-                {
-                    "type": "assistant_text",
-                    "text": sentence,
-                    "sentence_index": idx,
-                }
-            )
-            if audio_b64:
                 await self.send_json(
                     {
-                        "type": "audio_chunk",
-                        "base64": audio_b64,
+                        "type": "assistant_text",
+                        "text": sentence,
                         "sentence_index": idx,
-                        "format": "audio/wav",
                     }
                 )
+                if audio_b64:
+                    await self.send_json(
+                        {
+                            "type": "audio_chunk",
+                            "base64": audio_b64,
+                            "sentence_index": idx,
+                            "format": "audio/wav",
+                        }
+                    )
 
         total_ms = (time.perf_counter() - t_start) * 1000
         latency_dict = {
@@ -368,6 +414,7 @@ class VoiceSession:
             "first_audio": round(first_audio_ms, 2),
             "total": round(total_ms, 2),
         }
+
         await self.send_json(
             {
                 "type": "turn_complete",
@@ -385,26 +432,18 @@ class VoiceSession:
             first_audio_ms,
         )
 
-        # Audit log assistant turn
-        async with db_session.async_session_maker() as db_log:
-            await CallLogger.log_turn(
-                db=db_log,
-                session_id=self.session_id,
-                role="assistant",
-                text=reply_text,
-                source="voice_ws",
-                tool_calls=assist_res.get("tool_calls", []),
-                application_ref=assist_res.get("application_ref"),
-                latency_ms=latency_dict,
-            )
-
     async def cleanup(self) -> None:
         """Clean up all tasks and resources owned by the session."""
         self.is_closed = True
-        unregister_active_voice_session(self.session_id)
+        unregister_active_voice_session(self.session_id, self)
+        if self.assist_task and not self.assist_task.done():
+            self.assist_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await self.assist_task
+        self.assist_task = None
         if self.current_turn_task and not self.current_turn_task.done():
             self.current_turn_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
+            with contextlib.suppress(asyncio.CancelledError, Exception):
                 await self.current_turn_task
         self.current_turn_task = None
 

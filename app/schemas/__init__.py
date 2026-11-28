@@ -48,6 +48,18 @@ from app.schemas.vault_fields import (
     ShopLeaseVaultFields,
     get_all_canonical_fields,
 )
+from app.schemas.call import (
+    CallEndResponse,
+    CallSessionDetail,
+    CallSessionItem,
+    CallSessionListPage,
+    CallTurnOut,
+)
+from app.schemas.demo import DemoResetResponse, PersonaOut
+from app.schemas.error import ErrorEnvelope, ErrorFieldDetail, ErrorResponse, make_error_responses
+from app.schemas.health import HealthCheckResponse, HealthDepsResponse
+from app.schemas.scheme import SchemeCriterion, SchemeDefinitionOut, SchemeUserInput
+from app.schemas.voice import MidCallDocResult, MidCallDocUploadResponse, MidCallEligibilitySnapshot
 
 __all__ = [
     "CitizenCreate",
@@ -90,4 +102,23 @@ __all__ = [
     "CANONICAL_ALL_FIELDS",
     "ALL_CANONICAL_FIELDS",
     "get_all_canonical_fields",
+    "CallTurnOut",
+    "CallSessionItem",
+    "CallSessionListPage",
+    "CallSessionDetail",
+    "CallEndResponse",
+    "DemoResetResponse",
+    "PersonaOut",
+    "ErrorFieldDetail",
+    "ErrorEnvelope",
+    "ErrorResponse",
+    "make_error_responses",
+    "HealthCheckResponse",
+    "HealthDepsResponse",
+    "SchemeUserInput",
+    "SchemeCriterion",
+    "SchemeDefinitionOut",
+    "MidCallDocResult",
+    "MidCallEligibilitySnapshot",
+    "MidCallDocUploadResponse",
 ]

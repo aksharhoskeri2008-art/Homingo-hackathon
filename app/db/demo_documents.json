@@ -1,0 +1,432 @@
+{
+  "9876543210": {
+    "aadhaar": {
+      "fields": {
+        "name": "Aarav Gowda",
+        "dob": "1990-05-15",
+        "gender": "M",
+        "pincode": "560001",
+        "state": "Karnataka",
+        "address": "12, 1st Cross, Shivajinagar, Bengaluru, Karnataka - 560001",
+        "id_last4": "4321"
+      },
+      "confidence": 0.99,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "income": {
+      "fields": {
+        "certificate_no": "KA-INC-2024-91823",
+        "annual_income": 120000,
+        "issuer": "Tahsildar Bengaluru North",
+        "issue_date": "2024-04-10",
+        "valid_till": "2027-03-31",
+        "issue_year": 2024
+      },
+      "confidence": 0.96,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "domicile": {
+      "fields": {
+        "certificate_no": "KA-DOM-2023-4412",
+        "state": "Karnataka",
+        "years_resident": 18,
+        "address": "12, 1st Cross, Shivajinagar, Bengaluru",
+        "issue_date": "2023-06-20"
+      },
+      "confidence": 0.97,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "caste": {
+      "fields": {
+        "category": "OBC",
+        "certificate_no": "KA-CST-2024-1182",
+        "issue_date": "2024-01-15",
+        "valid_till": "2029-01-14"
+      },
+      "confidence": 0.96,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "marksheet": {
+      "fields": {
+        "percentage": 76.5,
+        "course": "Class 12 Science",
+        "year": 2008,
+        "institution": "National College, Basavanagudi",
+        "roll_number": "PU-2008-1123",
+        "board": "Karnataka Pre-University Examination Board"
+      },
+      "confidence": 0.95,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "shop_lease": {
+      "fields": {
+        "shop_address": "12, 1st Cross, Shivajinagar, Bengaluru - 560001",
+        "area_sqft": 250,
+        "owner_name": "Aarav Gowda",
+        "shop_name": "Gowda Provisions",
+        "commercial_tax_no": "KA-GST-1102",
+        "property_id": "BBMP-SN-1102",
+        "issue_date": "2023-01-01",
+        "valid_till": "2028-12-31"
+      },
+      "confidence": 0.94,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    }
+  },
+  "9876543211": {
+    "aadhaar": {
+      "fields": {
+        "name": "Sunita Sharma",
+        "dob": "2003-08-22",
+        "gender": "F",
+        "pincode": "560037",
+        "state": "Karnataka",
+        "address": "56, Outer Ring Road, Marathahalli, Bengaluru, Karnataka - 560037",
+        "id_last4": "8765"
+      },
+      "confidence": 0.98,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "marksheet": {
+      "fields": {
+        "course": "Class 12 PUC Science",
+        "board": "Karnataka Pre-University Examination Board",
+        "roll_number": "PU-2024-8841",
+        "percentage": 88.5,
+        "year": 2024,
+        "institution": "Government Pre-University College, Marathahalli"
+      },
+      "confidence": 0.95,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "income": {
+      "fields": {
+        "certificate_no": "KA-INC-2024-88211",
+        "annual_income": 95000,
+        "issuer": "Tahsildar Bengaluru East",
+        "issue_date": "2024-05-12",
+        "valid_till": "2027-03-31",
+        "issue_year": 2024
+      },
+      "confidence": 0.96,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "domicile": {
+      "fields": {
+        "certificate_no": "KA-DOM-2024-1299",
+        "state": "Karnataka",
+        "years_resident": 7,
+        "address": "56, Outer Ring Road, Marathahalli, Bengaluru",
+        "issue_date": "2024-01-10"
+      },
+      "confidence": 0.97,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "caste": {
+      "fields": {
+        "category": "GEN",
+        "certificate_no": "KA-CST-2024-5541",
+        "issue_date": "2024-01-15",
+        "valid_till": "2029-01-14"
+      },
+      "confidence": 0.96,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "shop_lease": {
+      "fields": {
+        "shop_address": "56, Outer Ring Road, Marathahalli, Bengaluru - 560037",
+        "area_sqft": 180,
+        "owner_name": "Sunita Sharma",
+        "shop_name": "Sharma Stationery",
+        "commercial_tax_no": "KA-GST-5541",
+        "property_id": "BBMP-MH-5541",
+        "issue_date": "2024-01-01",
+        "valid_till": "2029-12-31"
+      },
+      "confidence": 0.94,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    }
+  },
+  "9876543214": {
+    "aadhaar": {
+      "fields": {
+        "name": "Rajesh Kumar",
+        "dob": "1964-03-10",
+        "gender": "M",
+        "pincode": "560001",
+        "state": "Karnataka",
+        "address": "88, Market Road, Bengaluru, Karnataka - 560001",
+        "id_last4": "5512"
+      },
+      "confidence": 0.98,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "income": {
+      "fields": {
+        "certificate_no": "KA-INC-2024-55112",
+        "annual_income": 250000,
+        "issuer": "Tahsildar Bengaluru South",
+        "issue_date": "2024-02-15",
+        "valid_till": "2027-03-31",
+        "issue_year": 2024
+      },
+      "confidence": 0.95,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "domicile": {
+      "fields": {
+        "certificate_no": "KA-DOM-2024-8821",
+        "state": "Karnataka",
+        "years_resident": 30,
+        "address": "88, Market Road, Bengaluru",
+        "issue_date": "2023-04-10"
+      },
+      "confidence": 0.97,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "caste": {
+      "fields": {
+        "category": "OBC",
+        "certificate_no": "KA-CST-2024-8821",
+        "issue_date": "2024-01-15",
+        "valid_till": "2029-01-14"
+      },
+      "confidence": 0.96,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "marksheet": {
+      "fields": {
+        "course": "Secondary School Certificate",
+        "board": "Karnataka Secondary Education Examination Board",
+        "roll_number": "SSLC-1980-4412",
+        "percentage": 65.0,
+        "year": 1980,
+        "institution": "Government High School, Bengaluru"
+      },
+      "confidence": 0.95,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "shop_lease": {
+      "fields": {
+        "shop_address": "88, Market Road, Bengaluru - 560001",
+        "area_sqft": 400,
+        "owner_name": "Rajesh Kumar",
+        "shop_name": "Kumar Hardware",
+        "commercial_tax_no": "KA-GST-8821",
+        "property_id": "BBMP-CT-8821",
+        "issue_date": "2023-01-01",
+        "valid_till": "2028-12-31"
+      },
+      "confidence": 0.94,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    }
+  },
+  "9876543212": {
+    "aadhaar": {
+      "fields": {
+        "name": "Kavitha Murugan",
+        "dob": "1985-11-04",
+        "gender": "F",
+        "pincode": "560078",
+        "state": "Karnataka",
+        "address": "45, 9th Main, JP Nagar 2nd Phase, Bengaluru, Karnataka - 560078",
+        "id_last4": "9912"
+      },
+      "confidence": 0.99,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "shop_lease": {
+      "fields": {
+        "shop_name": "Murugan General Store",
+        "commercial_tax_no": "KA-GST-9921",
+        "property_id": "BBMP-JP-7821",
+        "area_sqft": 350,
+        "owner_name": "Kavitha Murugan",
+        "issue_date": "2024-01-01",
+        "valid_till": "2029-12-31",
+        "shop_address": "45, 9th Main, JP Nagar 2nd Phase, Bengaluru - 560078"
+      },
+      "confidence": 0.94,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "income": {
+      "fields": {
+        "certificate_no": "KA-INC-2024-9912",
+        "annual_income": 180000,
+        "issuer": "Tahsildar Bengaluru South",
+        "issue_date": "2024-03-10",
+        "valid_till": "2027-03-31",
+        "issue_year": 2024
+      },
+      "confidence": 0.96,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "domicile": {
+      "fields": {
+        "certificate_no": "KA-DOM-2024-9912",
+        "state": "Karnataka",
+        "years_resident": 12,
+        "address": "45, 9th Main, JP Nagar 2nd Phase, Bengaluru",
+        "issue_date": "2023-08-15"
+      },
+      "confidence": 0.97,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "caste": {
+      "fields": {
+        "category": "OBC",
+        "certificate_no": "KA-CST-2024-9912",
+        "issue_date": "2024-01-15",
+        "valid_till": "2029-01-14"
+      },
+      "confidence": 0.96,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "marksheet": {
+      "fields": {
+        "course": "B.Com",
+        "board": "Bangalore University",
+        "roll_number": "BU-2006-9912",
+        "percentage": 72.0,
+        "year": 2006,
+        "institution": "MES College, Bengaluru"
+      },
+      "confidence": 0.95,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    }
+  },
+  "9876543213": {
+    "aadhaar": {
+      "fields": {
+        "name": "David Fernandes",
+        "dob": "1990-05-15",
+        "gender": "M",
+        "pincode": "560001",
+        "state": "Karnataka",
+        "address": "101, Brigade Road, Bengaluru, Karnataka - 560001",
+        "id_last4": "3213"
+      },
+      "confidence": 0.98,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "income": {
+      "fields": {
+        "certificate_no": "KA-INC-2024-3213",
+        "annual_income": 300000,
+        "issuer": "Tahsildar Bengaluru North",
+        "issue_date": "2024-01-20",
+        "valid_till": "2027-03-31",
+        "issue_year": 2024
+      },
+      "confidence": 0.96,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "domicile": {
+      "fields": {
+        "certificate_no": "KA-DOM-2024-3213",
+        "state": "Karnataka",
+        "years_resident": 15,
+        "address": "101, Brigade Road, Bengaluru",
+        "issue_date": "2023-05-10"
+      },
+      "confidence": 0.97,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "caste": {
+      "fields": {
+        "category": "GEN",
+        "certificate_no": "KA-CST-2024-3213",
+        "issue_date": "2024-01-15",
+        "valid_till": "2029-01-14"
+      },
+      "confidence": 0.96,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "marksheet": {
+      "fields": {
+        "course": "B.Sc Computer Science",
+        "board": "Bangalore University",
+        "roll_number": "BU-2011-3213",
+        "percentage": 81.0,
+        "year": 2011,
+        "institution": "St. Joseph's College, Bengaluru"
+      },
+      "confidence": 0.95,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    },
+    "shop_lease": {
+      "fields": {
+        "shop_address": "101, Brigade Road, Bengaluru - 560001",
+        "area_sqft": 220,
+        "owner_name": "David Fernandes",
+        "shop_name": "Fernandes Cyber Cafe",
+        "commercial_tax_no": "KA-GST-3213",
+        "property_id": "BBMP-BR-3213",
+        "issue_date": "2024-01-01",
+        "valid_till": "2029-12-31"
+      },
+      "confidence": 0.94,
+      "is_legible": true,
+      "warnings": [],
+      "source": "mock"
+    }
+  }
+}

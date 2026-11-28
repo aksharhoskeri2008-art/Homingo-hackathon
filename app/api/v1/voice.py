@@ -1,4 +1,4 @@
-from collections import defaultdict
+from datetime import datetime, timezone
 import time
 from typing import Optional
 import uuid
@@ -6,12 +6,18 @@ import uuid
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
+from app.core.guardrails import sanitize_input_text
+from app.core.rate_limit import rate_limit
 from app.core.security import get_current_citizen
 from app.db.session import get_db
 from app.models.entities import Application, CallSession, Citizen
 from app.schemas.assist import VoiceTurnResponse
-from app.services.assist_service import AssistService, get_or_create_session
+from app.schemas.error import make_error_responses
+from app.schemas.vault_fields import CANONICAL_DOC_SCHEMAS
+from app.schemas.voice import MidCallDocUploadResponse
+from app.services.assist_service import AssistService, append_turn_and_cap_history, get_or_create_session
 from app.services.call_logger import CallLogger
 from app.services.i18n import t
 from app.services.rule_engine import evaluate_eligibility, load_rules
@@ -20,7 +26,7 @@ from app.voice.providers import VoiceError
 from app.voice.registry import get_active_voice_session
 from app.voice.voice_service import VoiceService
 
-router = APIRouter(prefix="/api/v1/voice", tags=["Voice Agent"])
+router = APIRouter(prefix="/api/v1/voice", tags=["voice"])
 voice_service = VoiceService()
 assist_service = AssistService()
 
@@ -35,25 +41,23 @@ ALLOWED_AUDIO_MIMES = {
     "audio/m4a", "audio/mp4", "audio/x-m4a", "video/mp4",
 }
 
-# In-memory per-citizen rate limiter tracking turns within the last 60 seconds
-_citizen_voice_turns: dict[int, list[float]] = defaultdict(list)
+from app.voice.rate_limit import _CITIZEN_VOICE_TURNS, check_and_record_voice_turn, get_citizen_voice_turns
+
+_citizen_voice_turns = _CITIZEN_VOICE_TURNS
 
 
 def check_voice_rate_limit(citizen_id: int) -> None:
     """Enforce maximum 20 voice turns per minute per citizen."""
-    now = time.time()
-    recent = [t_stamp for t_stamp in _citizen_voice_turns[citizen_id] if now - t_stamp < 60.0]
-    _citizen_voice_turns[citizen_id] = recent
-
-    if len(recent) >= 20:
-        oldest = recent[0]
+    if not check_and_record_voice_turn(citizen_id, max_turns=20, window_seconds=60.0):
+        now = time.time()
+        recent = get_citizen_voice_turns(citizen_id, window_seconds=60.0)
+        oldest = recent[0] if recent else now
         retry_after = max(1, int(60.0 - (now - oldest)))
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Voice turn rate limit exceeded: maximum 20 turns per minute allowed.",
             headers={"Retry-After": str(retry_after)},
         )
-    _citizen_voice_turns[citizen_id].append(now)
 
 
 def validate_audio_format(content_type: Optional[str], data: bytes) -> None:
@@ -98,7 +102,15 @@ def validate_audio_format(content_type: Optional[str], data: bytes) -> None:
         )
 
 
-@router.post("/turn", response_model=VoiceTurnResponse, status_code=status.HTTP_200_OK)
+@router.post(
+    "/turn",
+    response_model=VoiceTurnResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Submit an audio turn for speech-to-text, LLM assistant, and text-to-speech",
+    tags=["voice"],
+    dependencies=[Depends(rate_limit("voice_turn", 20, 60, "citizen"))],
+    responses=make_error_responses(400, 401, 403, 413, 415, 422, 429, 503),
+)
 async def voice_turn(
     file: UploadFile = File(..., description="Audio file input from citizen microphone"),
     citizen_id: int = Form(..., description="Citizen ID"),
@@ -154,6 +166,7 @@ async def voice_turn(
             lang=effective_lang,
             mock_transcript=effective_mock_transcript,
         )
+        transcript = sanitize_input_text(transcript)
     except VoiceError as ve:
         if ve.code == "STT_FAILED":
             # Requirement 1: Return 200 with error_code STT_FAILED, localized message, empty transcript
@@ -211,7 +224,14 @@ async def voice_turn(
     )
 
 
-@router.post("/sessions/{session_id}/documents")
+@router.post(
+    "/sessions/{session_id}/documents",
+    response_model=MidCallDocUploadResponse,
+    summary="Upload and verify a document during an active voice session",
+    tags=["voice"],
+    dependencies=[Depends(rate_limit("voice_turn", 20, 60, "citizen"))],
+    responses=make_error_responses(400, 401, 403, 404, 409, 413, 422, 429),
+)
 async def upload_session_document(
     session_id: str,
     doc_type: str = Form(..., description="Document type to verify and store"),
@@ -237,8 +257,30 @@ async def upload_session_document(
             detail="Call session has already ended",
         )
 
-    # 2. Verify and store document
-    file_bytes = await file.read()
+    # Validate doc_type BEFORE reading file
+    if doc_type not in CANONICAL_DOC_SCHEMAS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid doc_type '{doc_type}'. Allowed types: {sorted(list(CANONICAL_DOC_SCHEMAS.keys()))}",
+        )
+
+    # 2. Verify and store document (read in chunks with hard 5MB limit)
+    MAX_UPLOAD_SIZE = 5 * 1024 * 1024  # 5 MB
+    chunks = []
+    total_bytes = 0
+    while True:
+        chunk = await file.read(64 * 1024)
+        if not chunk:
+            break
+        total_bytes += len(chunk)
+        if total_bytes > MAX_UPLOAD_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail="File size exceeds 5MB limit",
+            )
+        chunks.append(chunk)
+    file_bytes = b"".join(chunks)
+
     mime_type = file.content_type or "application/octet-stream"
 
     try:
@@ -248,6 +290,7 @@ async def upload_session_document(
             doc_type=doc_type,
             file_bytes=file_bytes,
             mime_type=mime_type,
+            filename=file.filename,
         )
     except ValueError as ve:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve)) from ve
@@ -291,6 +334,7 @@ async def upload_session_document(
             vault_profile=vault_profile,
             verified_doc_types=list(verified_types),
             vault_documents=verified_docs,
+            profile_sources=vault.get("profile_sources"),
         )
         is_eligible = eval_result.get("status") == "AUTO_APPROVED"
         missing_docs = eval_result.get("missing_docs", [])
@@ -298,25 +342,37 @@ async def upload_session_document(
     # 4. Build spoken-friendly assistant message
     lang = call_session.lang or current_citizen.preferred_lang or "en"
     doc_name = doc_type.replace("_", " ").title()
+    now_iso = datetime.now(timezone.utc).isoformat()
 
     if doc.status in ("NEEDS_REVIEW", "PENDING"):
         msg = t("voice.doc_needs_review", lang, doc_name=doc_name)
     elif doc.status == "VERIFIED":
         if target_code and is_eligible and not missing_docs:
             msg = t("voice.doc_verified_eligible", lang, doc_name=doc_name, scheme_name=scheme_name)
-            # Only when VERIFIED and no required docs are missing, set pending_confirmation
+            # Only when VERIFIED and no required docs are missing, set pending_confirmation in full shape
+            domain = scheme_def.get("domain") if scheme_def else None
             assist_session.pending_confirmation = {
                 "scheme_code": target_code,
-                "extra_inputs": {},
+                "domain": domain,
+                "pending_id": str(uuid.uuid4()),
+                "pending_set_at": now_iso,
+                "turns_at_set": len(assist_session.history or []),
+                "ambiguous_count": 0,
+                "form_data": {},
             }
             assist_session.last_scheme_code = target_code
-            await db.commit()
         elif target_code and missing_docs:
             msg = t("voice.doc_verified_missing", lang, doc_name=doc_name, missing_docs=", ".join(missing_docs))
         else:
             msg = t("voice.doc_verified_general", lang, doc_name=doc_name)
     else:
         msg = f"Your {doc_name} was processed with status {doc.status}."
+
+    # Update assist session history with the uploaded document note as assistant turn
+    append_turn_and_cap_history(assist_session, "assistant", msg)
+    flag_modified(assist_session, "history")
+    flag_modified(assist_session, "pending_confirmation")
+    await db.commit()
 
     # 5. Log the message as an assistant turn with source "system_event"
     await CallLogger.log_turn(
@@ -325,6 +381,7 @@ async def upload_session_document(
         role="assistant",
         text=msg,
         source="system_event",
+        citizen_id=current_citizen.id,
     )
 
     # 6. Push to active WebSocket if exists

@@ -1,6 +1,6 @@
 import httpx
 import pytest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from app.core.config import Settings
 from app.core.security import generate_citizen_token
@@ -168,14 +168,27 @@ async def test_name_consistency_and_needs_review() -> None:
         cid = c_res.json()["id"]
         token = generate_citizen_token(cid)
 
-        # Mock extraction returns "Aarav Gowda" for aadhaar
+        # Document has name "Aarav Gowda" which mismatches citizen "Ramesh Babu"
         unique_bytes = b"\x89PNG unique_aadhaar_for_ramesh_" + str(cid).encode()
-        res = await client.post(
-            "/api/v1/documents/verify",
-            data={"citizen_id": cid, "doc_type": "aadhaar"},
-            files={"file": ("aadhaar.png", unique_bytes, "image/png")},
-            headers={"X-Citizen-Token": token},
-        )
+        with patch("app.services.vault_service.extract_document_fields", new_callable=AsyncMock) as mock_extract:
+            mock_extract.return_value = {
+                "fields": {
+                    "name": "Aarav Gowda",
+                    "dob": "1990-05-15",
+                    "address": "12, 1st Cross, Bengaluru",
+                    "id_last4": "4321",
+                },
+                "confidence": 0.98,
+                "is_legible": True,
+                "warnings": [],
+                "source": "mock",
+            }
+            res = await client.post(
+                "/api/v1/documents/verify",
+                data={"citizen_id": cid, "doc_type": "aadhaar"},
+                files={"file": ("aadhaar.png", unique_bytes, "image/png")},
+                headers={"X-Citizen-Token": token},
+            )
         assert res.status_code == 200
         doc_data = res.json()
         # Name similarity between "Aarav Gowda" and "Ramesh Babu" is < 0.85 -> flagged

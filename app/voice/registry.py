@@ -25,9 +25,10 @@ def register_active_voice_session(session_id: str, handler: Any) -> None:
     _ACTIVE_VOICE_REGISTRY[session_id] = handler
 
 
-def unregister_active_voice_session(session_id: str) -> None:
-    """Unregister active voice WebSocket handler."""
-    _ACTIVE_VOICE_REGISTRY.pop(session_id, None)
+def unregister_active_voice_session(session_id: str, handler: Any = None) -> None:
+    """Unregister active voice WebSocket handler only if it matches handler (or if handler is None)."""
+    if handler is None or _ACTIVE_VOICE_REGISTRY.get(session_id) is handler:
+        _ACTIVE_VOICE_REGISTRY.pop(session_id, None)
 
 
 def get_active_voice_session(session_id: str) -> Any | None:

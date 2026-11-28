@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import difflib
 import hashlib
+import re
 from typing import Any
 
 from sqlalchemy import select
@@ -8,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.entities import Citizen, VerifiedDocument
-from app.schemas.vault_fields import CANONICAL_DOC_SCHEMAS
+from app.schemas.vault_fields import CANONICAL_DOC_SCHEMAS, FIELD_PRECEDENCE
 from app.services.doc_verifier import extract_document_fields
 
 ALLOWED_MIME_TYPES = {
@@ -26,6 +27,71 @@ MIME_MAGIC_MAP = {
 MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
 NAME_SIMILARITY_THRESHOLD = 0.85
 
+TITLES_TO_STRIP: set[str] = {
+    "shri", "smt", "mr", "mrs", "ms", "dr", "sri", "shree", "kumari", "master"
+}
+
+
+def normalize_name_tokens(name: str) -> list[str]:
+    """Normalize Indian names: casefold, strip punctuation, strip titles, expand nothing."""
+    if not name:
+        return []
+    folded = name.casefold()
+    cleaned = re.sub(r"[^\w\s]", " ", folded)
+    return [t for t in cleaned.split() if t and t not in TITLES_TO_STRIP]
+
+
+def _token_similarity(t1: str, t2: str, threshold: float = NAME_SIMILARITY_THRESHOLD) -> float:
+    if t1 == t2:
+        return 1.0
+    # Single-letter initial matches any full token starting with that letter (e.g. "A. Gowda" matches "Aarav Gowda")
+    if (len(t1) == 1 and len(t2) >= 1 and t2.startswith(t1)) or (len(t2) == 1 and len(t1) >= 1 and t1.startswith(t2)):
+        return 1.0
+    sim = difflib.SequenceMatcher(None, t1, t2).ratio()
+    if sim >= threshold:
+        return sim
+    return 0.0
+
+
+def match_names(name1: str, name2: str, threshold: float = NAME_SIMILARITY_THRESHOLD) -> tuple[bool, float]:
+    """Order-independent token set name comparison with initial matching and title stripping."""
+    tokens1 = normalize_name_tokens(name1)
+    tokens2 = normalize_name_tokens(name2)
+    if not tokens1 and not tokens2:
+        return True, 1.0
+    if not tokens1 or not tokens2:
+        return False, 0.0
+
+    # Ensure tokens1 is smaller or equal in size to tokens2
+    if len(tokens1) > len(tokens2):
+        tokens1, tokens2 = tokens2, tokens1
+
+    n1, n2 = len(tokens1), len(tokens2)
+    matrix = [[_token_similarity(t1, t2, threshold) for t2 in tokens2] for t1 in tokens1]
+
+    memo: dict[tuple[int, int], float] = {}
+
+    def get_max_weight(i: int, mask: int) -> float:
+        if i >= n1:
+            return 0.0
+        state = (i, mask)
+        if state in memo:
+            return memo[state]
+        best = get_max_weight(i + 1, mask)
+        for j in range(n2):
+            if not (mask & (1 << j)):
+                w = matrix[i][j]
+                if w > 0:
+                    cand = w + get_max_weight(i + 1, mask | (1 << j))
+                    if cand > best:
+                        best = cand
+        memo[state] = best
+        return best
+
+    total_weight = get_max_weight(0, 0)
+    score = (2.0 * total_weight) / (n1 + n2)
+    return score >= threshold, score
+
 
 async def verify_and_store_document(
     db: AsyncSession,
@@ -33,6 +99,7 @@ async def verify_and_store_document(
     doc_type: str,
     file_bytes: bytes,
     mime_type: str,
+    filename: str | None = None,
 ) -> VerifiedDocument:
     # 1. Validate citizen existence
     citizen_res = await db.execute(select(Citizen).where(Citizen.id == citizen_id))
@@ -96,6 +163,8 @@ async def verify_and_store_document(
         file_bytes=file_bytes,
         mime_type=cleaned_mime,
         doc_type=doc_type,
+        citizen=citizen,
+        filename=filename,
     )
 
     extracted_fields = extraction.get("fields") or {}
@@ -109,16 +178,12 @@ async def verify_and_store_document(
     status = "VERIFIED" if is_extracted else "PENDING"
 
     # 8. Cross-document consistency checks: fuzzy match name across docs and profile
-    if is_extracted and doc_type in ("aadhaar", "income", "marksheet"):
-        new_name = extracted_fields.get("name")
+    if is_extracted and doc_type in ("aadhaar", "income", "marksheet", "shop_lease"):
+        new_name = extracted_fields.get("name") or extracted_fields.get("owner_name")
         if new_name and isinstance(new_name, str):
-            clean_new = new_name.strip().lower()
-
-            # Compare against citizen full_name
-            profile_sim = difflib.SequenceMatcher(
-                None, clean_new, citizen.full_name.strip().lower()
-            ).ratio()
-            if profile_sim < NAME_SIMILARITY_THRESHOLD:
+            # Compare against citizen full_name using normalized token set matcher
+            is_match, profile_sim = match_names(new_name, citizen.full_name)
+            if not is_match:
                 warnings.append(
                     f"Name mismatch between {doc_type} ('{new_name}') and citizen profile ('{citizen.full_name}'): "
                     f"similarity {profile_sim:.2f} < {NAME_SIMILARITY_THRESHOLD}"
@@ -131,16 +196,14 @@ async def verify_and_store_document(
                     VerifiedDocument.citizen_id == citizen_id,
                     VerifiedDocument.is_current == True,
                     VerifiedDocument.doc_type != doc_type,
-                    VerifiedDocument.doc_type.in_(["aadhaar", "income", "marksheet"]),
+                    VerifiedDocument.doc_type.in_(["aadhaar", "income", "marksheet", "shop_lease"]),
                 )
             )
             for other_doc in other_docs_res.scalars().all():
-                other_name = (other_doc.extracted_data or {}).get("name")
+                other_name = (other_doc.extracted_data or {}).get("name") or (other_doc.extracted_data or {}).get("owner_name")
                 if other_name and isinstance(other_name, str):
-                    doc_sim = difflib.SequenceMatcher(
-                        None, clean_new, other_name.strip().lower()
-                    ).ratio()
-                    if doc_sim < NAME_SIMILARITY_THRESHOLD:
+                    doc_match, doc_sim = match_names(new_name, other_name)
+                    if not doc_match:
                         warnings.append(
                             f"Name mismatch between {doc_type} ('{new_name}') and {other_doc.doc_type} ('{other_name}'): "
                             f"similarity {doc_sim:.2f} < {NAME_SIMILARITY_THRESHOLD}"
@@ -246,13 +309,18 @@ async def get_citizen_vault(
     docs = result.scalars().all()
 
     verified_profile: dict[str, Any] = {}
+    profile_sources: dict[str, int] = {}
     doc_ids: list[int] = []
     documents: list[dict[str, Any]] = []
 
+    docs_by_type: dict[str, VerifiedDocument] = {}
+    all_fields: set[str] = set()
+
     for doc in docs:
         doc_ids.append(doc.id)
+        docs_by_type[doc.doc_type] = doc
         if isinstance(doc.extracted_data, dict):
-            verified_profile.update(doc.extracted_data)
+            all_fields.update(doc.extracted_data.keys())
         documents.append({
             "id": doc.id,
             "doc_type": doc.doc_type,
@@ -266,9 +334,29 @@ async def get_citizen_vault(
             "verified_at": doc.verified_at.isoformat() if doc.verified_at else None,
         })
 
+    # Explicit precedence per field (FIELD_PRECEDENCE in vault_fields.py)
+    for field in sorted(list(all_fields)):
+        assigned = False
+        if field in FIELD_PRECEDENCE:
+            for preferred_type in FIELD_PRECEDENCE[field]:
+                doc = docs_by_type.get(preferred_type)
+                if doc and isinstance(doc.extracted_data, dict) and doc.extracted_data.get(field) is not None:
+                    verified_profile[field] = doc.extracted_data[field]
+                    profile_sources[field] = doc.id
+                    assigned = True
+                    break
+        if not assigned:
+            # Fallback for unlisted fields: latest verified document providing the field wins
+            for doc in reversed(docs):
+                if isinstance(doc.extracted_data, dict) and doc.extracted_data.get(field) is not None:
+                    verified_profile[field] = doc.extracted_data[field]
+                    profile_sources[field] = doc.id
+                    break
+
     return {
         "citizen_id": citizen_id,
         "verified_profile": verified_profile,
+        "profile_sources": profile_sources,
         "documents": documents,
         "doc_ids": doc_ids,
     }

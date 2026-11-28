@@ -55,6 +55,11 @@ async def _sweeper_loop() -> None:
             logger.warning("Error in call sweeper loop: %s", exc)
 
 
+def is_sweeper_running() -> bool:
+    """Return whether the background sweeper task is currently running."""
+    return _SWEEPER_TASK is not None and not _SWEEPER_TASK.done()
+
+
 def start_call_sweeper() -> None:
     """Start the background idle session sweeper task."""
     global _SWEEPER_TASK

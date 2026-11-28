@@ -6,19 +6,23 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.rate_limit import rate_limit
 from app.core.security import require_officer_key
 from app.db.session import get_db
 from app.models.entities import (
     Application,
     AuditLog,
     CallSession,
+    CallTurn,
     DocumentAudit,
+    HealthcareAppointment,
     Notification,
     VerifiedDocument,
 )
 from app.schemas.application import (
     ApplicationOut,
     OfficerApplicationDetail,
+    OfficerApplicationListPage,
     OfficerDecisionIn,
     OfficerDocumentDecisionIn,
     OfficerDocumentListPage,
@@ -27,32 +31,64 @@ from app.schemas.application import (
     OfficerRequestDocsIn,
     OfficerStatsOut,
 )
+from app.schemas.call import CallSessionDetail, CallSessionListPage
+from app.core.timezone import get_kolkata_tz
 from app.schemas.citizen import OfficerDocumentOut
+from app.schemas.error import make_error_responses
+from app.schemas.healthcare import AppointmentListPage
 from app.schemas.vault_fields import CANONICAL_DOC_SCHEMAS
+from app.services.healthcare_service import _appointment_to_schema
 from app.services.rule_engine import evaluate_eligibility
 from app.services.vault_service import get_citizen_vault
 
 router = APIRouter(
     prefix="/api/v1/officer",
-    tags=["Officer Dashboard"],
-    dependencies=[Depends(require_officer_key)],
+    tags=["officer"],
+    dependencies=[
+        Depends(require_officer_key),
+        Depends(rate_limit("officer", 120, 60, "officer")),
+    ],
 )
 
 
-@router.get("/applications", response_model=list[ApplicationOut])
+@router.get(
+    "/applications",
+    response_model=OfficerApplicationListPage,
+    summary="List all applications across citizens with pagination",
+    tags=["officer"],
+    responses=make_error_responses(401, 403, 422, 429),
+)
 async def list_all_officer_applications(
+    limit: int = Query(20, ge=1, le=100, description="Items per page (max 100)"),
+    offset: int = Query(0, ge=0, description="Pagination offset"),
     db: AsyncSession = Depends(get_db),
-) -> list[ApplicationOut]:
+) -> OfficerApplicationListPage:
+    count_stmt = select(func.count(Application.id))
+    total = (await db.execute(count_stmt)).scalar() or 0
+
     res = await db.execute(
         select(Application)
         .options(selectinload(Application.audit_logs))
         .order_by(Application.created_at.desc())
+        .limit(limit)
+        .offset(offset)
     )
     apps = res.scalars().all()
-    return [ApplicationOut.model_validate(a) for a in apps]
+    return OfficerApplicationListPage(
+        items=[ApplicationOut.model_validate(a) for a in apps],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
-@router.get("/queue", response_model=OfficerQueueResponse)
+@router.get(
+    "/queue",
+    response_model=OfficerQueueResponse,
+    summary="Get filtered and prioritized officer review queue",
+    tags=["officer"],
+    responses=make_error_responses(401, 403, 422, 429),
+)
 async def get_officer_queue(
     status_filter: Optional[str] = Query(None, alias="status", description="Filter by status (e.g. OFFICER_REVIEW)"),
     domain_filter: Optional[str] = Query(None, alias="domain", description="Filter by domain (e.g. welfare, scholarship)"),
@@ -115,7 +151,13 @@ async def get_officer_queue(
     )
 
 
-@router.get("/applications/{ref_no}", response_model=OfficerApplicationDetail)
+@router.get(
+    "/applications/{ref_no}",
+    response_model=OfficerApplicationDetail,
+    summary="Get detailed application record and verification audit trail",
+    tags=["officer"],
+    responses=make_error_responses(401, 403, 404, 429),
+)
 async def get_officer_application_detail(
     ref_no: str,
     db: AsyncSession = Depends(get_db),
@@ -142,8 +184,8 @@ async def get_officer_application_detail(
     )
     all_citizen_docs = doc_res.scalars().all()
     docs_by_id = {d.id: d for d in all_citizen_docs}
-    docs_by_type = {d.doc_type: d for d in all_citizen_docs if d.is_current}
-    all_docs_by_type = {d.doc_type: d for d in all_citizen_docs}
+    docs_by_type = {d.doc_type: d for d in all_citizen_docs if d.is_current and d.status == "VERIFIED"}
+    all_docs_by_type = {d.doc_type: d for d in all_citizen_docs if d.is_current and d.status == "VERIFIED"}
 
     # Extract channel and transcript_snippet from audit logs
     channel: Optional[str] = None
@@ -175,7 +217,7 @@ async def get_officer_application_detail(
         else:
             field = c.get("field")
             for d in all_citizen_docs:
-                if d.extracted_data and field in d.extracted_data:
+                if d.is_current and d.status == "VERIFIED" and d.extracted_data and field in d.extracted_data:
                     matched_doc = d
                     break
 
@@ -194,7 +236,13 @@ async def get_officer_application_detail(
         c["transcript_snippet"] = transcript_snippet
         enriched_criteria.append(c)
 
+    self_declared_criteria = [c for c in enriched_criteria if c.get("source") == "self_declared"]
+    document_verified_criteria = [c for c in enriched_criteria if c.get("source") != "self_declared"]
+
     enriched_report["criteria_results"] = enriched_criteria
+    enriched_report["self_declared_criteria"] = self_declared_criteria
+    enriched_report["document_verified_criteria"] = document_verified_criteria
+    enriched_report["verified_criteria"] = document_verified_criteria
 
     # Linked documents for the application
     vault_ids = application.vault_doc_ids or []
@@ -218,11 +266,19 @@ async def get_officer_application_detail(
         "documents": [OfficerDocumentOut.model_validate(d) for d in linked_docs],
         "channel": channel,
         "transcript_snippet": transcript_snippet,
+        "self_declared_criteria": self_declared_criteria,
+        "document_verified_criteria": document_verified_criteria,
     }
     return OfficerApplicationDetail.model_validate(app_dict)
 
 
-@router.get("/documents", response_model=OfficerDocumentListPage)
+@router.get(
+    "/documents",
+    response_model=OfficerDocumentListPage,
+    summary="List submitted documents across citizens for officer review",
+    tags=["officer"],
+    responses=make_error_responses(401, 403, 422, 429),
+)
 async def list_officer_documents(
     status_filter: Optional[str] = Query("NEEDS_REVIEW", alias="status", description="Filter by status (e.g. NEEDS_REVIEW)"),
     limit: int = Query(20, ge=1, le=100, description="Items per page"),
@@ -247,7 +303,13 @@ async def list_officer_documents(
     )
 
 
-@router.post("/documents/{doc_id}/decision", response_model=OfficerDocumentOut)
+@router.post(
+    "/documents/{doc_id}/decision",
+    response_model=OfficerDocumentOut,
+    summary="Record officer verification decision for a document",
+    tags=["officer"],
+    responses=make_error_responses(400, 401, 403, 404, 409, 422, 429),
+)
 async def decide_officer_document(
     doc_id: int,
     payload: OfficerDocumentDecisionIn,
@@ -319,6 +381,7 @@ async def decide_officer_document(
                 verified_doc_types=verified_doc_types,
                 extra_inputs=app_to_check.form_data,
                 vault_documents=vault_documents,
+                profile_sources=vault.get("profile_sources"),
             )
             new_app_status = eval_result["status"]
             app_to_check.status = new_app_status
@@ -359,7 +422,13 @@ async def decide_officer_document(
     return OfficerDocumentOut.model_validate(doc)
 
 
-@router.get("/documents/{doc_id}", response_model=OfficerDocumentOut)
+@router.get(
+    "/documents/{doc_id}",
+    response_model=OfficerDocumentOut,
+    summary="Get single document verification details",
+    tags=["officer"],
+    responses=make_error_responses(401, 403, 404, 429),
+)
 async def get_officer_document(
     doc_id: int,
     db: AsyncSession = Depends(get_db),
@@ -371,7 +440,13 @@ async def get_officer_document(
     return OfficerDocumentOut.model_validate(doc)
 
 
-@router.get("/citizens/{citizen_id}/documents", response_model=list[OfficerDocumentOut])
+@router.get(
+    "/citizens/{citizen_id}/documents",
+    response_model=list[OfficerDocumentOut],
+    summary="List all documents associated with a citizen profile",
+    tags=["officer"],
+    responses=make_error_responses(401, 403, 404, 422, 429),
+)
 async def get_officer_citizen_documents(
     citizen_id: int,
     db: AsyncSession = Depends(get_db),
@@ -385,7 +460,13 @@ async def get_officer_citizen_documents(
     return [OfficerDocumentOut.model_validate(d) for d in docs]
 
 
-@router.post("/applications/{ref_no}/request-documents", response_model=ApplicationOut)
+@router.post(
+    "/applications/{ref_no}/request-documents",
+    response_model=ApplicationOut,
+    summary="Request additional missing documents from citizen",
+    tags=["officer"],
+    responses=make_error_responses(400, 401, 403, 404, 409, 422, 429),
+)
 async def request_application_documents(
     ref_no: str,
     payload: OfficerRequestDocsIn,
@@ -449,7 +530,13 @@ async def request_application_documents(
     return ApplicationOut.model_validate(application)
 
 
-@router.post("/applications/{ref_no}/decision", response_model=ApplicationOut)
+@router.post(
+    "/applications/{ref_no}/decision",
+    response_model=ApplicationOut,
+    summary="Record officer approval or rejection decision on an application",
+    tags=["officer"],
+    responses=make_error_responses(400, 401, 403, 404, 409, 422, 429),
+)
 async def decide_officer_application(
     ref_no: str,
     payload: OfficerDecisionIn,
@@ -520,7 +607,7 @@ async def decide_officer_application(
     )
     db.add(audit)
 
-    # Requirement 5: Create a notification when an officer approves or rejects an application
+    # Create a notification when an officer approves, rejects, or requests missing docs
     if new_status in ("APPROVED", "REJECTED"):
         notif_msg = (
             payload.remarks
@@ -535,6 +622,20 @@ async def decide_officer_application(
             read_at=None,
         )
         db.add(notif)
+    elif new_status == "MISSING_DOCS":
+        notif_msg = (
+            payload.remarks
+            if payload.remarks
+            else f"Additional documents requested for application {application.ref_no}."
+        )
+        notif = Notification(
+            citizen_id=application.citizen_id,
+            type="DOCUMENTS_REQUESTED",
+            message=notif_msg,
+            created_at=now,
+            read_at=None,
+        )
+        db.add(notif)
 
     await db.commit()
     await db.refresh(application)
@@ -542,7 +643,13 @@ async def decide_officer_application(
     return ApplicationOut.model_validate(application)
 
 
-@router.get("/stats", response_model=OfficerStatsOut)
+@router.get(
+    "/stats",
+    response_model=OfficerStatsOut,
+    summary="Retrieve application processing counts and SLA statistics",
+    tags=["officer"],
+    responses=make_error_responses(401, 403, 429),
+)
 async def get_officer_stats(
     db: AsyncSession = Depends(get_db),
 ) -> OfficerStatsOut:
@@ -563,7 +670,9 @@ async def get_officer_stats(
         total += count
 
     # 2. Average processing time: decided_at minus created_at for decided applications;
-    # for AUTO_APPROVED use time between first audit entry and decided_at
+    # report avg_processing_time_seconds for manually decided applications (APPROVED/REJECTED)
+    # and auto_approved_avg_seconds for auto-approved ones separately.
+    # Drop negative durations as invalid clocks; no 0.0 -> 0.5s fabrication and no abs().
     decided_stmt = (
         select(Application.id, Application.status, Application.created_at, Application.decided_at)
         .where(
@@ -583,30 +692,101 @@ async def get_officer_stats(
         )
         first_audits = dict((await db.execute(audit_stmt)).all())
 
-    durations: list[float] = []
+    manual_durations: list[float] = []
+    auto_durations: list[float] = []
+
     for app_id, st, created_at, decided_at in decided_apps:
         if st == "AUTO_APPROVED":
             first_audit_time = first_audits.get(app_id) or created_at
-            dur = abs((decided_at - first_audit_time).total_seconds())
-            if dur == 0.0:
-                dur = 0.5
-            durations.append(dur)
+            dur = (decided_at - first_audit_time).total_seconds()
+            if dur >= 0.0:
+                auto_durations.append(dur)
         else:
-            dur = max(0.0, (decided_at - created_at).total_seconds())
-            durations.append(dur)
+            dur = (decided_at - created_at).total_seconds()
+            if dur >= 0.0:
+                manual_durations.append(dur)
 
     pct_auto = (status_counts.get("AUTO_APPROVED", 0) / total * 100.0) if total > 0 else 0.0
-    avg_proc = (sum(durations) / len(durations)) if durations else 0.0
+    avg_proc = (sum(manual_durations) / len(manual_durations)) if manual_durations else 0.0
+    auto_avg = (sum(auto_durations) / len(auto_durations)) if auto_durations else 0.0
+
+    # 3. Healthcare appointment counts
+    app_stmt = select(HealthcareAppointment.status, func.count(HealthcareAppointment.id)).group_by(HealthcareAppointment.status)
+    app_rows = (await db.execute(app_stmt)).all()
+    appointment_counts: dict[str, int] = {"total": 0, "BOOKED": 0, "CANCELLED": 0}
+    for st_val, count in app_rows:
+        appointment_counts[st_val] = count
+        appointment_counts["total"] += count
 
     return OfficerStatsOut(
         total_applications=total,
         status_counts=status_counts,
         percent_auto_approved=round(pct_auto, 2),
         avg_processing_time_seconds=round(avg_proc, 2),
+        auto_approved_avg_seconds=round(auto_avg, 2),
+        appointment_counts=appointment_counts,
     )
 
 
-@router.get("/calls")
+@router.get(
+    "/appointments",
+    response_model=AppointmentListPage,
+    summary="List and filter all citizen healthcare appointments",
+    tags=["officer"],
+    responses=make_error_responses(400, 401, 403, 422, 429),
+)
+async def list_officer_appointments(
+    facility_id: Optional[int] = Query(None, description="Filter by healthcare facility ID"),
+    status: Optional[str] = Query(None, description="Filter by appointment status (BOOKED|CANCELLED)"),
+    date: Optional[str] = Query(None, description="Filter by appointment date in YYYY-MM-DD (Asia/Kolkata)"),
+    limit: int = Query(20, ge=1, le=100, description="Items per page"),
+    offset: int = Query(0, ge=0, description="Pagination offset"),
+    db: AsyncSession = Depends(get_db),
+) -> AppointmentListPage:
+    """Officer endpoint to list and filter all citizen healthcare appointments with pagination."""
+    base_stmt = select(HealthcareAppointment)
+    if facility_id is not None:
+        base_stmt = base_stmt.where(HealthcareAppointment.facility_id == facility_id)
+    if status is not None and status.strip():
+        base_stmt = base_stmt.where(HealthcareAppointment.status == status.strip().upper())
+
+    stmt = (
+        base_stmt
+        .options(selectinload(HealthcareAppointment.facility))
+        .order_by(HealthcareAppointment.created_at.desc())
+    )
+    all_apps = (await db.execute(stmt)).scalars().all()
+
+    if date:
+        date_clean = date.strip()
+        kolkata_tz = get_kolkata_tz()
+        filtered_apps = []
+        for a in all_apps:
+            a_utc = a.slot_time if a.slot_time.tzinfo else a.slot_time.replace(tzinfo=timezone.utc)
+            if a_utc.astimezone(kolkata_tz).strftime("%Y-%m-%d") == date_clean:
+                filtered_apps.append(a)
+        total = len(filtered_apps)
+        paged_apps = filtered_apps[offset : offset + limit]
+    else:
+        total = len(all_apps)
+        paged_apps = all_apps[offset : offset + limit]
+
+    items = [_appointment_to_schema(a) for a in paged_apps]
+    return AppointmentListPage(
+        items=items,
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get(
+    "/calls",
+    response_model=CallSessionListPage,
+    summary="List and filter all citizen call and assist sessions",
+    tags=["officer"],
+    responses=make_error_responses(401, 403, 422, 429),
+)
 async def list_officer_calls(
     citizen_id: Optional[int] = Query(None, description="Filter by citizen ID"),
     status: Optional[str] = Query(None, description="Filter by status (ACTIVE|ENDED)"),
@@ -618,7 +798,13 @@ async def list_officer_calls(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Officer endpoint to list and filter citizen call sessions with pagination."""
-    query = select(CallSession).options(selectinload(CallSession.turns))
+    turn_count_subq = (
+        select(func.count(CallTurn.id))
+        .where(CallTurn.session_id == CallSession.id)
+        .correlate(CallSession)
+        .scalar_subquery()
+    )
+    query = select(CallSession, turn_count_subq.label("turn_count"))
     count_query = select(func.count(CallSession.id))
 
     if citizen_id is not None:
@@ -646,7 +832,7 @@ async def list_officer_calls(
 
     query = query.offset(offset).limit(limit)
     res = await db.execute(query)
-    sessions = res.scalars().all()
+    rows = res.all()
 
     items = [
         {
@@ -659,12 +845,12 @@ async def list_officer_calls(
             "ended_at": s.ended_at.isoformat() if s.ended_at else None,
             "status": s.status,
             "end_reason": s.end_reason,
-            "turn_count": len(s.turns),
+            "turn_count": int(turn_count or 0),
             "summary": s.summary,
             "summary_status": s.summary_status,
             "webhook_status": s.webhook_status,
         }
-        for s in sessions
+        for s, turn_count in rows
     ]
 
     return {
@@ -675,7 +861,13 @@ async def list_officer_calls(
     }
 
 
-@router.get("/calls/{call_id}")
+@router.get(
+    "/calls/{call_id}",
+    response_model=CallSessionDetail,
+    summary="Get officer view of call session, transcript, and summary",
+    tags=["officer"],
+    responses=make_error_responses(401, 403, 404, 429),
+)
 async def get_officer_call_detail(
     call_id: str,
     db: AsyncSession = Depends(get_db),

@@ -81,7 +81,7 @@ async def test_officer_stats_known_dataset() -> None:
         assert data["percent_auto_approved"] == 33.33
 
         # Processing time for auto-approved application must be > 0 (not 0.0)
-        assert data["avg_processing_time_seconds"] > 0.0
+        assert data["auto_approved_avg_seconds"] > 0.0
 
 
 @pytest.mark.asyncio

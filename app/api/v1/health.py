@@ -3,27 +3,113 @@
 from __future__ import annotations
 
 from importlib import metadata
+import logging
+from typing import Any
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.rate_limit import rate_limit
 from app.core.security import require_officer_key
+from app.db.session import get_db
+from app.schemas.error import make_error_responses
+from app.schemas.health import (
+    HealthCheckResponse,
+    HealthDepsResponse,
+    HealthLiveResponse,
+    HealthReadyResponse,
+)
+from app.services.background import get_background_task_count
+from app.services.call_sweeper import is_sweeper_running
+from app.services.gemini_resilience import get_circuit_breaker
 from app.voice.languages import LANGUAGES
 
-router = APIRouter(prefix="/api/v1/health", tags=["Health & Diagnostics"])
+logger = logging.getLogger(__name__)
+
+router = APIRouter(tags=["health"])
 
 
-class HealthDepsResponse(BaseModel):
-    mock_voice: bool
-    demo_mode: bool
-    configured_models: dict[str, str]
-    api_keys_set: dict[str, bool]
-    supported_languages: list[str]
-    installed_versions: dict[str, str]
+@router.get(
+    "/health",
+    response_model=HealthCheckResponse,
+    summary="Basic health liveness check",
+    tags=["health"],
+    dependencies=[Depends(rate_limit("public", 60, 60, "ip"))],
+    responses=make_error_responses(429),
+)
+@router.get(
+    "/api/v1/health",
+    response_model=HealthCheckResponse,
+    summary="Basic health liveness check (v1)",
+    tags=["health"],
+    dependencies=[Depends(rate_limit("public", 60, 60, "ip"))],
+    responses=make_error_responses(429),
+)
+async def health_check() -> dict[str, str]:
+    return {"status": "ok"}
 
 
-@router.get("/deps", response_model=HealthDepsResponse, dependencies=[Depends(require_officer_key)])
+@router.get(
+    "/api/v1/health/live",
+    response_model=HealthLiveResponse,
+    summary="Kubernetes liveness probe endpoint",
+    tags=["health"],
+    dependencies=[Depends(rate_limit("public", 60, 60, "ip"))],
+    responses=make_error_responses(429),
+)
+async def health_live() -> dict[str, str]:
+    return {"status": "live"}
+
+
+@router.get(
+    "/health/ready",
+    response_model=HealthReadyResponse,
+    summary="Readiness check verifying database and background tasks",
+    tags=["health"],
+    dependencies=[Depends(rate_limit("public", 60, 60, "ip"))],
+    responses=make_error_responses(429, 503),
+)
+@router.get(
+    "/api/v1/health/ready",
+    response_model=HealthReadyResponse,
+    summary="Readiness check verifying database and background tasks (v1)",
+    tags=["health"],
+    dependencies=[Depends(rate_limit("public", 60, 60, "ip"))],
+    responses=make_error_responses(429, 503),
+)
+async def health_ready(
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    try:
+        await db.execute(text("SELECT 1"))
+    except Exception as exc:
+        logger.error("Health ready database check failed: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database connection failed",
+        ) from exc
+
+    return {
+        "status": "ready",
+        "database": "connected",
+        "background_tasks": get_background_task_count(),
+        "call_sweeper": is_sweeper_running(),
+    }
+
+
+@router.get(
+    "/api/v1/health/deps",
+    response_model=HealthDepsResponse,
+    dependencies=[
+        Depends(require_officer_key),
+        Depends(rate_limit("officer", 120, 60, "officer")),
+    ],
+    summary="Platform dependencies, model configurations, and non-sensitive key status",
+    tags=["health"],
+    responses=make_error_responses(401, 403, 429),
+)
 async def get_health_deps() -> HealthDepsResponse:
     """Return platform dependencies, model configurations, and non-sensitive key status.
 
@@ -48,6 +134,7 @@ async def get_health_deps() -> HealthDepsResponse:
         demo_mode=settings.DEMO_MODE,
         configured_models={
             "GEMINI_MODEL": settings.GEMINI_MODEL,
+            "GEMINI_FALLBACK_MODEL": settings.GEMINI_FALLBACK_MODEL,
             "SARVAM_STT_MODEL": settings.SARVAM_STT_MODEL,
             "SARVAM_TTS_MODEL": settings.SARVAM_TTS_MODEL,
         },
@@ -62,4 +149,5 @@ async def get_health_deps() -> HealthDepsResponse:
             "sarvamai": sarvamai_version,
             "google-genai": google_genai_version,
         },
+        gemini_circuit_breaker=get_circuit_breaker().get_state(),
     )

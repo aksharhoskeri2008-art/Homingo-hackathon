@@ -1,12 +1,41 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Optional
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, JSON, String, func, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    JSON,
+    String,
+    TypeDecorator,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
+
+
+class UTCDateTime(TypeDecorator):
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_result_value(self, value: Optional[datetime], dialect: Any) -> Optional[datetime]:
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
+
+    def process_bind_param(self, value: Optional[datetime], dialect: Any) -> Optional[datetime]:
+        if value is not None and value.tzinfo is not None:
+            return value.astimezone(timezone.utc)
+        return value
 
 
 class Citizen(Base):
@@ -164,10 +193,64 @@ class HealthcareFacility(Base):
         back_populates="facility",
         cascade="all, delete-orphan",
     )
+    slots: Mapped[list[HealthcareSlot]] = relationship(
+        back_populates="facility",
+        cascade="all, delete-orphan",
+    )
+
+
+class HealthcareSlot(Base):
+    __tablename__ = "healthcare_slots"
+    __table_args__ = (
+        CheckConstraint("booked >= 0 AND booked <= capacity", name="ck_healthcare_slot_booked_capacity"),
+        UniqueConstraint("facility_id", "specialty", "slot_time", name="uq_healthcare_slot_facility_spec_time"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    facility_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("healthcare_facilities.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    specialty: Mapped[str] = mapped_column(String(100), nullable=False)
+    slot_time: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    capacity: Mapped[int] = mapped_column(Integer, default=2, nullable=False)
+    booked: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    facility: Mapped[HealthcareFacility] = relationship(back_populates="slots")
+    appointments: Mapped[list[HealthcareAppointment]] = relationship(back_populates="slot")
 
 
 class HealthcareAppointment(Base):
     __tablename__ = "healthcare_appointments"
+    __table_args__ = (
+        Index(
+            "uq_healthcare_app_citizen_slot_booked",
+            "citizen_id",
+            "slot_id",
+            unique=True,
+            sqlite_where=text("status = 'BOOKED'"),
+            postgresql_where=text("status = 'BOOKED'"),
+        ),
+        Index(
+            "uq_healthcare_app_citizen_spec_ist_date",
+            "citizen_id",
+            "specialty",
+            "ist_date",
+            unique=True,
+            sqlite_where=text("status = 'BOOKED'"),
+            postgresql_where=text("status = 'BOOKED'"),
+        ),
+        Index(
+            "uq_healthcare_app_citizen_idempotency",
+            "citizen_id",
+            "idempotency_key",
+            unique=True,
+            sqlite_where=text("idempotency_key IS NOT NULL"),
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     ref_no: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
@@ -183,11 +266,21 @@ class HealthcareAppointment(Base):
         nullable=False,
         index=True,
     )
+    slot_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("healthcare_slots.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
     specialty: Mapped[str] = mapped_column(String(100), nullable=False)
-    slot_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    slot_time: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    ist_date: Mapped[Optional[str]] = mapped_column(String(10), nullable=True, index=True)
     health_scheme_applied: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     # BOOKED | CANCELLED
     status: Mapped[str] = mapped_column(String(20), default="BOOKED", nullable=False)
+    cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    idempotency_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -196,6 +289,33 @@ class HealthcareAppointment(Base):
 
     citizen: Mapped[Citizen] = relationship(back_populates="appointments")
     facility: Mapped[HealthcareFacility] = relationship(back_populates="appointments")
+    slot: Mapped[Optional[HealthcareSlot]] = relationship(back_populates="appointments")
+    events: Mapped[list[AppointmentEvent]] = relationship(
+        back_populates="appointment",
+        cascade="all, delete-orphan",
+    )
+
+
+class AppointmentEvent(Base):
+    __tablename__ = "appointment_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    appointment_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("healthcare_appointments.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    action: Mapped[str] = mapped_column(String(50), nullable=False)
+    actor: Mapped[str] = mapped_column(String(50), nullable=False)
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    ts: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    appointment: Mapped[HealthcareAppointment] = relationship(back_populates="events")
 
 
 class AuditLog(Base):
@@ -253,6 +373,8 @@ class AssistSession(Base):
     )
     history: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
     pending_confirmation: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    collecting_inputs: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    booking_state: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
     last_scheme_code: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

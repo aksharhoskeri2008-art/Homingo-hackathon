@@ -1,26 +1,27 @@
 - **Core Principle**: "Verify Once, Speak to Apply" — citizens verify credentials once into CitizenVault, then apply across government schemes via voice and chat.
 - **Technology Stack**:
   - Python 3.12+ with FastAPI (async web framework) and Pydantic v2 (validation & serialization)
-  - SQLAlchemy 2.0 async with `aiosqlite` (asynchronous SQLite database engine)
-  - `google-genai` using `gemini-3.8-flash` (function calling, eligibility reasoning, conversational assist)
-  - `sarvamai` using `saaras:v3` STT (speech-to-text) and `bulbul:v4-flash` TTS (text-to-speech)
+  - SQLAlchemy 2.0 async with `aiosqlite` (asynchronous SQLite database engine with WAL mode and foreign keys)
+  - `google-genai` using `gemini-3.8-flash` (function calling, eligibility reasoning, conversational assist, document vision extraction)
+  - `sarvamai` using `saaras:v3` STT (speech-to-text) and `bulbul:v4-flash` TTS (text-to-speech) across 5 Indian languages
 - **Implemented Domains**:
-  - **CitizenVault & Verification**: Canonical schema (Aadhaar, Income, Domicile, Caste, Marksheet, Shop Lease), duplicate hash fraud checks, cross-doc name consistency, versioning.
-  - **Welfare Schemes (`welfare`)**: Deterministic rules (`PENSION_SENIOR`, `RATION_BPL`, `HOUSING_SUBSIDY`), structured criteria evaluation, expiration validation, auto-approval policy.
+  - **CitizenVault & Document Verification**: Canonical schema (Aadhaar, Income, Domicile, Caste, Marksheet, Shop Lease), duplicate hash fraud checks, cross-doc name consistency, versioning.
+  - **Welfare Benefit Schemes (`welfare`)**: Deterministic rules (`PENSION_SENIOR`, `RATION_BPL`, `HOUSING_SUBSIDY`), structured criteria evaluation, expiration validation, auto-approval policy.
   - **Student Scholarships (`scholarship`)**: Academic merit & income criteria (`POST_MATRIC_MERIT`, `FIRST_GEN_TECH`), cross-scheme document reuse.
-  - **Government Officer Dashboard**: Queue filtering, one-line AI summaries, full audit trail inspection, approval/rejection workflows with mandatory remarks, operational stats.
-  - **Assist & Voice Agents**: `POST /api/v1/assist` with Gemini tool calling, confirmation gating, and language localization; `POST /api/v1/voice/turn` with Sarvam STT -> assist -> TTS.
-  - **Access Control & Security**: Citizen token auth (`X-Citizen-Token`), Officer key auth (`X-Officer-Key`), consent tracking, PII masking, PII-scrubbing logging.
-- **Planned Domains**:
-  - **Shop Registration (`shop`)**: Conversational intake for municipal trade permits and business compliance.
-  - **Healthcare Setups (`health`)**: Clinic onboarding, slot booking, and local health benefit passes.
+  - **Municipal Trade Licences (`shop`)**: Rule engine and conversational intake for shop domain schemes (`MSME_RETAIL_SHOP`, `FOOD_STALL_PERMIT`), mandatory officer verification for self-declared claims.
+  - **Healthcare Facilities & Appointments (`healthcare`)**: Facility proximity search, hourly slot scheduling in Asia/Kolkata timezone, atomic concurrency-safe booking, cancellation policy (>=2h before slot), health coverage eligibility (`AYUSHMAN_LITE`), and multilingual assist guided booking flow.
+  - **Government Officer Portal**: Queue filtering, one-line AI summaries, full audit trail inspection, approval/rejection workflows with mandatory remarks, appointment listings, operational metrics & auto-approval rate statistics.
+  - **Assist & Multilingual Voice Pipeline**: `POST /api/v1/assist` with Gemini tool calling, confirmation gating, and language localization; `POST /api/v1/voice/turn` with Sarvam STT -> assist -> TTS; real-time streaming WebSocket voice pipeline with barge-in cancellation and mid-call document push.
+  - **Call Logs, Post-Call Summaries & Webhooks**: Automatic audit turn logging, PII masking, asynchronous background call summary generation, idle session sweeper, and HMAC-SHA256 signed webhook delivery with retry and SSRF protection.
+  - **Production Guardrails & Access Control**: Citizen token auth (`X-Citizen-Token`), Officer key auth (`X-Officer-Key`), purpose-specific consent records, thread-safe in-memory sliding window rate limiting, phone OTP brute-force lockout (5 fails / 10m -> 5m lock), multilingual prompt injection detection (en/hi/kn), 1 MB JSON payload caps, security headers, and health liveness/readiness probes.
 - **Architecture Layout**:
-  - `app/api/v1`: REST routers (auth, documents, schemes, applications, officer, assist, voice)
-  - `app/core`: Configuration settings, security/JWT dependencies, PII redacting logger
-  - `app/db`: Async engine, session maker, base declarative model, database seeders
-  - `app/models`: SQLAlchemy ORM entities (Citizen, VerifiedDocument, Application, AuditLog, ConsentRecord, etc.)
-  - `app/schemas`: Pydantic models (canonical vault schemas, application, assist, voice, officer)
-  - `app/rules`: Canonical JSON rule definitions (`welfare_rules.json`, `scholarship_rules.json`)
-  - `app/services`: Rule engine, document verifier, vault service, consent service, assist service
-  - `app/voice`: Sarvam STT/TTS service pipeline and audio synthesis
-  - `tests`: Isolated test suite with session-scoped SQLite fixture (`conftest.py`)
+  - `app/api/v1`: REST routers (auth, documents, schemes, applications, officer, assist, voice, calls, healthcare, demo, health)
+  - `app/core`: Configuration settings, security/JWT dependencies, rate limiter, guardrails, PII redacting logger
+  - `app/db`: Async engine with SQLite WAL pragmas, session maker, base declarative model, database seeders
+  - `app/models`: SQLAlchemy ORM entities (Citizen, VerifiedDocument, Application, AuditLog, ConsentRecord, CallSession, CallTurn, HealthcareFacility, HealthcareSlot, HealthcareAppointment, etc.)
+  - `app/schemas`: Pydantic models (canonical vault schemas, application, assist, voice, officer, healthcare, call, error)
+  - `app/rules`: Canonical JSON rule definitions (`welfare_rules.json`, `scholarship_rules.json`, `shop_rules.json`, `health_rules.json`)
+  - `app/services`: Rule engine, document verifier, vault service, consent service, assist service, healthcare service, call logger, call sweeper, background task manager
+  - `app/voice`: Sarvam STT/TTS service pipeline, VAD processor, WebSocket session manager, audio synthesis
+  - `scripts`: Verification and deployment tools (`demo_flow.py`, `check_models.py`, `export_openapi.py`, `package.ps1`)
+  - `tests`: Isolated test suite with session-scoped SQLite fixture (`conftest.py`) and live smoke suite (`test_live_smoke.py`)
