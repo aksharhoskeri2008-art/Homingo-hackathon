@@ -128,11 +128,14 @@ async def test_error_envelope_409_duplicate_appointment():
     headers = {"X-Citizen-Token": token}
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as ac:
+        fac_res = await ac.get("/api/v1/healthcare/facilities?specialty=general_medicine", headers=headers)
+        slot_id = fac_res.json()[0]["next_available_slots"][0]["id"]
+
         # First booking succeeds
         b1 = await ac.post(
             "/api/v1/healthcare/appointments",
             headers=headers,
-            json={"citizen_id": 1, "slot_id": 1, "specialty": "general_medicine"},
+            json={"citizen_id": 1, "slot_id": slot_id, "specialty": "general_medicine"},
         )
         assert b1.status_code in (200, 201)
 
@@ -140,7 +143,7 @@ async def test_error_envelope_409_duplicate_appointment():
         b2 = await ac.post(
             "/api/v1/healthcare/appointments",
             headers=headers,
-            json={"citizen_id": 1, "slot_id": 1, "specialty": "general_medicine"},
+            json={"citizen_id": 1, "slot_id": slot_id, "specialty": "general_medicine"},
         )
         assert b2.status_code == 409
         data = b2.json()

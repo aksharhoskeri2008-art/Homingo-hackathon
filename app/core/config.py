@@ -1,5 +1,5 @@
 from functools import lru_cache
-from typing import Optional
+from typing import Optional, Union
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     # Security & Access Control
     CITIZEN_TOKEN_SECRET: str = DEFAULT_CITIZEN_TOKEN_SECRET
     TOKEN_TTL_SECONDS: int = 3600
-    ALLOWED_ORIGINS: list[str] = [
+    ALLOWED_ORIGINS: Union[list[str], str] = [
         "http://localhost:3000",
         "http://localhost:5173",
         "http://127.0.0.1:3000",
@@ -74,6 +74,16 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_base_config(self) -> "Settings":
+        if isinstance(self.ALLOWED_ORIGINS, str):
+            raw = self.ALLOWED_ORIGINS.strip()
+            if raw.startswith("[") and raw.endswith("]"):
+                import json
+                try:
+                    self.ALLOWED_ORIGINS = json.loads(raw)
+                except Exception:
+                    self.ALLOWED_ORIGINS = [orig.strip().strip("'\"") for orig in raw.strip("[]").split(",") if orig.strip()]
+            else:
+                self.ALLOWED_ORIGINS = [orig.strip().strip("'\"") for orig in raw.split(",") if orig.strip()]
         if self.WEBHOOK_URL and not self.WEBHOOK_SECRET:
             raise ValueError("WEBHOOK_SECRET is required when WEBHOOK_URL is set.")
         if not self.DEMO_MODE:
