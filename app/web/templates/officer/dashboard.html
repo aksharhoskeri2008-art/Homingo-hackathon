@@ -1,0 +1,121 @@
+{% extends "officer/layout.html" %}
+
+{% block title %}Officer Control Dashboard{% endblock %}
+{% block officer_title %}Desk Overview &bull; {{ officer_profile.department|default('Social Welfare & Public Services') }}{% endblock %}
+
+{% block content %}
+<div class="officer-dash-container">
+    <!-- Officer Badge Summary Bar -->
+    <div class="officer-stat-banner">
+        <div class="officer-meta">
+            <h3>{{ user.full_name }}</h3>
+            <span class="officer-badge-tag">Badge #{{ officer_profile.badge_number|default('KA-OFF-142') }} &bull; Jurisdiction: {{ officer_profile.jurisdiction_district|default('Bangalore Urban') }}</span>
+        </div>
+        <div class="banner-quick-actions">
+            <a href="/officer/queue" class="btn btn-primary">Open Verification Queue ({{ stats.pending + stats.under_verification }}) &rarr;</a>
+        </div>
+    </div>
+
+    <!-- 5 Statutory State KPI Cards -->
+    <div class="kpi-grid">
+        <div class="kpi-card kpi-total">
+            <span class="kpi-icon">📁</span>
+            <div class="kpi-content">
+                <span class="kpi-num">{{ stats.total }}</span>
+                <span class="kpi-label">Total Assigned</span>
+            </div>
+        </div>
+
+        <div class="kpi-card kpi-pending">
+            <span class="kpi-icon">⏳</span>
+            <div class="kpi-content">
+                <span class="kpi-num">{{ stats.pending }}</span>
+                <span class="kpi-label">New Submissions</span>
+            </div>
+        </div>
+
+        <div class="kpi-card kpi-review">
+            <span class="kpi-icon">🔍</span>
+            <div class="kpi-content">
+                <span class="kpi-num">{{ stats.under_verification }}</span>
+                <span class="kpi-label">Under Verification</span>
+            </div>
+        </div>
+
+        <div class="kpi-card kpi-approved">
+            <span class="kpi-icon">✅</span>
+            <div class="kpi-content">
+                <span class="kpi-num">{{ stats.approved }}</span>
+                <span class="kpi-label">Approved</span>
+            </div>
+        </div>
+
+        <div class="kpi-card kpi-corrections">
+            <span class="kpi-icon">⚠️</span>
+            <div class="kpi-content">
+                <span class="kpi-num">{{ stats.corrections }}</span>
+                <span class="kpi-label">Correction Requested</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Assigned Applications Table -->
+    <div class="card-box" style="margin-top: 2rem;">
+        <div class="box-header">
+            <h3>Recent Queue Inflow</h3>
+            <a href="/officer/queue" class="view-link">View Full Queue &rarr;</a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Tracking #</th>
+                        <th>Applicant Name</th>
+                        <th>Scheme</th>
+                        <th>Category</th>
+                        <th>Lodged Date</th>
+                        <th>AI Pre-Score</th>
+                        <th>Current Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in recent_applications %}
+                    <tr>
+                        <td><strong>{{ a.tracking_number }}</strong></td>
+                        <td>{{ a.applicant_name }}</td>
+                        <td>{{ a.scheme_title }}</td>
+                        <td><span class="badge-cat-sm">{{ a.scheme_category }}</span></td>
+                        <td>{{ a.submitted_at[:10] }}</td>
+                        <td>
+                            <span class="ai-score-pill {% if a.ai_match_score >= 80 %}score-high{% else %}score-mid{% endif %}">
+                                🤖 {{ a.ai_match_score }}%
+                            </span>
+                        </td>
+                        <td>
+                            {% if a.status == 'APPROVED' %}
+                            <span class="status-pill status-approved">Approved</span>
+                            {% elif a.status == 'REJECTED' %}
+                            <span class="status-pill status-rejected">Rejected</span>
+                            {% elif a.status == 'CORRECTION_REQUESTED' %}
+                            <span class="status-pill status-correction">Correction Req.</span>
+                            {% else %}
+                            <span class="status-pill status-pending">Pending Scrutiny</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="/officer/review/{{ a.id }}" class="btn-sm btn-primary">Review Dossier &rarr;</a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted" style="padding: 2rem;">No applications in your queue.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

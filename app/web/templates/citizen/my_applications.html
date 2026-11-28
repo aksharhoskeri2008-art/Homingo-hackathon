@@ -1,0 +1,71 @@
+{% extends "citizen/layout.html" %}
+
+{% block title %}My Applications &bull; Tracking{% endblock %}
+
+{% block content %}
+<div class="container my-apps-container">
+    <div class="page-title-row">
+        <div>
+            <h2>My Submitted Applications</h2>
+            <p>Track live verification status, officer assignments, and statutory approval certificates.</p>
+        </div>
+        <a href="/schemes" class="btn btn-primary">+ New Scheme Application</a>
+    </div>
+
+    {% if applications %}
+    <div class="card-box">
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Tracking Number</th>
+                        <th>Welfare Scheme</th>
+                        <th>Department</th>
+                        <th>Category</th>
+                        <th>Submission Date</th>
+                        <th>Current Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in applications %}
+                    <tr>
+                        <td>
+                            <strong class="tracking-code">{{ a.tracking_number }}</strong>
+                        </td>
+                        <td><strong>{{ a.scheme_title }}</strong></td>
+                        <td>{{ a.department }}</td>
+                        <td><span class="badge-cat-sm">{{ a.scheme_category }}</span></td>
+                        <td>{{ a.submitted_at[:10] }}</td>
+                        <td>
+                            {% if a.status == 'APPROVED' %}
+                            <span class="status-pill status-approved">Approved</span>
+                            {% elif a.status == 'REJECTED' %}
+                            <span class="status-pill status-rejected">Rejected</span>
+                            {% elif a.status == 'CORRECTION_REQUESTED' %}
+                            <span class="status-pill status-correction">Correction Required</span>
+                            {% elif a.status == 'UNDER_VERIFICATION' %}
+                            <span class="status-pill status-review">Under Verification</span>
+                            {% else %}
+                            <span class="status-pill status-pending">Submitted</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="/my-applications/{{ a.id }}" class="btn-sm btn-outline">Track Timeline &rarr;</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="empty-state card-box">
+        <span class="empty-icon">📭</span>
+        <h3>No Applications on Record</h3>
+        <p>You have not submitted any scheme or license applications yet.</p>
+        <a href="/schemes" class="btn btn-primary">Browse Schemes and Apply</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ project_name|default("JANASEVA AI") }}{% endblock %} - Citizen Welfare &amp; Public Services</title>
+    <link rel="icon" href="/favicon.ico" type="image/svg+xml">
+    <!-- Base Stylesheet -->
+    <link rel="stylesheet" href="/static/css/styles.css">
+    {% block head_extra %}{% endblock %}
+</head>
+<body class="{% block body_class %}default-layout{% endblock %}">
+    {% block layout %}{% endblock %}
+
+    <!-- Global Toast / Alert Container -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- Core Global Script -->
+    <script src="/static/js/app.js"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

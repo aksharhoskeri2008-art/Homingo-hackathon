@@ -1,0 +1,17 @@
+{# Reusable Application Status Badge Component #}
+{% macro render_status_badge(status) %}
+{% set s = status|upper|replace(" ", "_") %}
+{% if s == 'APPROVED' %}
+    <span class="status-badge badge-approved"><span class="badge-dot"></span> Approved</span>
+{% elif s == 'PENDING' or s == 'SUBMITTED' %}
+    <span class="status-badge badge-pending"><span class="badge-dot"></span> Pending Verification</span>
+{% elif s == 'UNDER_REVIEW' or s == 'PROCESSING' %}
+    <span class="status-badge badge-review"><span class="badge-dot"></span> Under Review</span>
+{% elif s == 'CORRECTION_REQUIRED' or s == 'ACTION_REQUIRED' %}
+    <span class="status-badge badge-warning"><span class="badge-dot"></span> Corrections Required</span>
+{% elif s == 'REJECTED' %}
+    <span class="status-badge badge-rejected"><span class="badge-dot"></span> Rejected</span>
+{% else %}
+    <span class="status-badge badge-neutral"><span class="badge-dot"></span> {{ status }}</span>
+{% endif %}
+{% endmacro %}

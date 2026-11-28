@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="/static/css/officer.css">
+{% block officer_head %}{% endblock %}
+{% endblock %}
+
+{% block body_class %}officer-body{% endblock %}
+
+{% block layout %}
+<div class="officer-wrapper">
+    <!-- Officer Sidebar -->
+    <aside class="officer-sidebar" id="officerSidebar">
+        <div class="sidebar-brand">
+            <div class="brand-emblem">🛡️</div>
+            <div class="brand-meta">
+                <span class="brand-title">JANASEVA OFFICER</span>
+                <span class="brand-sub">Verification &amp; Governance</span>
+            </div>
+        </div>
+
+        <div class="officer-profile-card">
+            <div class="avatar-circle">VO</div>
+            <div class="profile-info">
+                <strong>Officer K. Raman</strong>
+                <span>Ward 142 &bull; Central Zone</span>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="nav-section-title">Workflow</div>
+            <a href="/officer/dashboard" class="sidebar-item {% if active_page == 'officer_dashboard' %}active{% endif %}">
+                <span class="icon">📊</span> Dashboard Overview
+            </a>
+            <a href="/officer/queue" class="sidebar-item {% if active_page == 'officer_queue' %}active{% endif %}">
+                <span class="icon">📥</span> Application Queue
+                <span class="queue-badge" id="sidebarQueueCount">12</span>
+            </a>
+            
+            <div class="nav-section-title">Portals</div>
+            <a href="/" class="sidebar-item switch-citizen">
+                <span class="icon">🌐</span> View Citizen Portal
+            </a>
+            <a href="/health" class="sidebar-item" target="_blank">
+                <span class="icon">🩺</span> API Health Status
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <span class="env-tag">DEMO / HACKATHON STAGING</span>
+        </div>
+    </aside>
+
+    <!-- Officer Main Content Area -->
+    <div class="officer-content-area">
+        <header class="officer-topbar">
+            <div class="topbar-left">
+                <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle Sidebar">☰</button>
+                <h2 class="topbar-title">{% block officer_title %}Officer Control Panel{% endblock %}</h2>
+            </div>
+            <div class="topbar-right">
+                <span class="live-status-pill">
+                    <span class="status-dot"></span> Live Queue Active
+                </span>
+                <a href="/" class="btn-sm btn-outline">Citizen View</a>
+            </div>
+        </header>
+
+        <main class="officer-main">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/doc_verification.js"></script>
+<script src="/static/js/officer.js"></script>
+{% block officer_scripts %}{% endblock %}
+{% endblock %}

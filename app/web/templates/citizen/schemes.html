@@ -1,0 +1,92 @@
+{% extends "citizen/layout.html" %}
+
+{% block title %}Government Welfare Schemes Discovery{% endblock %}
+
+{% block content %}
+<div class="container schemes-container">
+    <div class="schemes-header">
+        <h2>Government Welfare &amp; Public Schemes</h2>
+        <p>Browse active state and central government programs. Eligibility is calculated deterministically from your citizen profile.</p>
+    </div>
+
+    <!-- Filter & Search Toolbar -->
+    <div class="schemes-toolbar">
+        <form action="/schemes" method="GET" class="filter-form">
+            <div class="search-box-wrap">
+                <span class="search-icon">🔍</span>
+                <input type="text" name="search" value="{{ search }}" placeholder="Search schemes by name, department, or benefits..." class="search-input">
+            </div>
+
+            <div class="category-tabs">
+                <a href="/schemes?category=ALL" class="cat-pill {% if category == 'ALL' %}active{% endif %}">All Categories</a>
+                <a href="/schemes?category=Welfare" class="cat-pill {% if category == 'Welfare' %}active{% endif %}">Welfare</a>
+                <a href="/schemes?category=Scholarship" class="cat-pill {% if category == 'Scholarship' %}active{% endif %}">Scholarships</a>
+                <a href="/schemes?category=Healthcare" class="cat-pill {% if category == 'Healthcare' %}active{% endif %}">Healthcare</a>
+                <a href="/schemes?category=Business" class="cat-pill {% if category == 'Business' %}active{% endif %}">Commercial &amp; Trade</a>
+            </div>
+
+            <button type="submit" class="btn btn-sm btn-primary">Apply Filter</button>
+        </form>
+    </div>
+
+    <!-- Schemes Cards Grid -->
+    <div class="schemes-grid">
+        {% for s in schemes %}
+        <div class="scheme-card {% if s.eval.is_eligible %}eligible-card{% endif %}">
+            <div class="scheme-card-top">
+                <span class="cat-badge">{{ s.category }}</span>
+                {% if user and user.role == 'citizen' %}
+                    {% if s.eval.is_eligible %}
+                    <span class="eligibility-pill pill-eligible">✅ Fully Eligible ({{ s.eval.match_score }}%)</span>
+                    {% elif s.eval.status == 'PROFILE_INCOMPLETE' %}
+                    <a href="/profile" class="eligibility-pill pill-incomplete">⚠️ Complete Profile</a>
+                    {% else %}
+                    <span class="eligibility-pill pill-not-eligible">❌ Not Eligible ({{ s.eval.match_score }}%)</span>
+                    {% endif %}
+                {% endif %}
+            </div>
+
+            <h3 class="scheme-title">{{ s.title }}</h3>
+            {% if s.title_kannada %}
+            <p class="kannada-subtitle">{{ s.title_kannada }}</p>
+            {% endif %}
+
+            <p class="dept-name">🏛️ {{ s.department }}</p>
+            <p class="scheme-desc">{{ s.description }}</p>
+
+            <div class="scheme-benefit-box">
+                <strong>Statutory Benefit:</strong>
+                <p>{{ s.benefits }}</p>
+            </div>
+
+            {% if user and user.role == 'citizen' %}
+            <div class="ai-eligibility-summary">
+                <span class="ai-label">🤖 AI Rule Assessment:</span>
+                <p class="ai-explanation">{{ s.eval.explanation_en }}</p>
+            </div>
+            {% endif %}
+
+            <div class="scheme-card-actions">
+                <a href="/schemes/{{ s.id }}" class="btn btn-outline">Criteria &amp; Guidelines</a>
+                {% if user and user.role == 'citizen' %}
+                    {% if s.eval.is_eligible %}
+                    <a href="/apply/{{ s.id }}" class="btn btn-primary">Apply Digitally &rarr;</a>
+                    {% else %}
+                    <a href="/schemes/{{ s.id }}" class="btn btn-secondary">Check Requirements</a>
+                    {% endif %}
+                {% else %}
+                <a href="/auth/login" class="btn btn-primary">Sign in to Apply &rarr;</a>
+                {% endif %}
+            </div>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <span class="empty-icon">🔍</span>
+            <h3>No Schemes Found</h3>
+            <p>No schemes matched your search or category filter. Try clearing your search parameters.</p>
+            <a href="/schemes" class="btn btn-outline">Clear Filters</a>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

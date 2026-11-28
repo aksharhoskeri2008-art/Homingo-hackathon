@@ -1,0 +1,64 @@
+{% extends "citizen/layout.html" %}
+
+{% block title %}Shop &amp; Commercial Establishment Registration (Form A){% endblock %}
+
+{% block content %}
+<div class="container shop-reg-container">
+    <div class="page-title-row">
+        <div>
+            <h2>Karnataka Shops &amp; Commercial Establishments Act</h2>
+            <p>Statutory Form A e-Registration Certificate for retail shops, restaurants, commercial offices, and IT firms.</p>
+        </div>
+        <div class="statutory-badge">
+            Statutory Legal Compliance
+        </div>
+    </div>
+
+    <div class="shop-reg-split">
+        <div class="card-box">
+            <h3>Registration Guidelines &amp; Requirements</h3>
+            <p>Under Section 4 of the Karnataka Shops &amp; Commercial Establishments Act, 1961, every employer must register their commercial establishment within 30 days of commencing operations.</p>
+
+            <div class="guidelines-list">
+                <div class="guide-item">
+                    <span class="guide-num">1</span>
+                    <div>
+                        <strong>Who must register?</strong>
+                        <p>Any premises wherein any trade, business, commercial operation, banking, or service is carried on.</p>
+                    </div>
+                </div>
+                <div class="guide-item">
+                    <span class="guide-num">2</span>
+                    <div>
+                        <strong>Processing Timeline</strong>
+                        <p>Digital certificate issued within 7 working days following jurisdictional labor officer verification.</p>
+                    </div>
+                </div>
+                <div class="guide-item">
+                    <span class="guide-num">3</span>
+                    <div>
+                        <strong>Required Documents</strong>
+                        <p>Proprietor Aadhaar/PAN Card, Rental Agreement or Property Tax Receipt, and Photos of Commercial Premises.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="apply-cta-area">
+                {% if scheme %}
+                <a href="/apply/{{ scheme.id }}" class="btn btn-primary btn-lg">Begin Form A Registration &rarr;</a>
+                {% else %}
+                <a href="/schemes" class="btn btn-primary btn-lg">View Scheme Catalog &rarr;</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card-box legal-summary-box">
+            <h4>Certificate Validity &amp; Renewal</h4>
+            <p>Registrations issued under the computerized e-Karmika platform are issued with lifetime validity subject to annual statutory returns.</p>
+            <hr class="card-divider">
+            <h4>Need Help?</h4>
+            <p>Visit the nearest District Janaseva Kendra (Seva Sindhu) or consult our Multilingual AI Assistant by clicking the widget at the bottom right.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

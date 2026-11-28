@@ -1,0 +1,130 @@
+{% extends "citizen/layout.html" %}
+
+{% block title %}My Citizen Profile{% endblock %}
+
+{% block content %}
+<div class="container profile-page-container">
+    <div class="profile-card">
+        <div class="profile-header">
+            <h2>Citizen Demographic Profile</h2>
+            <p>Accurate profile data enables the AI engine to evaluate your statutory eligibility for government welfare schemes.</p>
+        </div>
+
+        {% if request.query_params.get("saved") %}
+        <div class="alert alert-success">
+            ✅ Profile details updated successfully! Your scheme eligibility has been recalculated.
+        </div>
+        {% endif %}
+
+        <form action="/profile" method="POST" class="profile-form">
+            <div class="section-divider">
+                <span>Personal Identity</span>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" value="{{ user.full_name }}" disabled class="form-input form-input-disabled">
+                    <small class="field-hint">Registered name linked to account</small>
+                </div>
+                <div class="form-group">
+                    <label>Mobile Number</label>
+                    <input type="text" value="{{ user.phone }}" disabled class="form-input form-input-disabled">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="dob">Date of Birth</label>
+                    <input type="date" id="dob" name="dob" value="{{ profile.dob|default('2004-05-15') }}" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label for="age">Age (Years) *</label>
+                    <input type="number" id="age" name="age" min="0" max="120" value="{{ profile.age|default(22) }}" required class="form-input">
+                </div>
+                <div class="form-group">
+                    <label for="gender">Gender *</label>
+                    <select id="gender" name="gender" class="form-select">
+                        <option value="Male" {% if profile.gender == 'Male' %}selected{% endif %}>Male</option>
+                        <option value="Female" {% if profile.gender == 'Female' %}selected{% endif %}>Female</option>
+                        <option value="Other" {% if profile.gender == 'Other' %}selected{% endif %}>Other</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="section-divider">
+                <span>Socio-Economic &amp; Domicile Criteria</span>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="annual_family_income">Annual Family Income (₹) *</label>
+                    <input type="number" id="annual_family_income" name="annual_family_income" step="1000" min="0" value="{{ profile.annual_family_income|default(180000) }}" required class="form-input">
+                    <small class="field-hint">As certified in Revenue Department (Tahsildar) certificate</small>
+                </div>
+                <div class="form-group">
+                    <label for="category">Social Category / Reservation *</label>
+                    <select id="category" name="category" class="form-select">
+                        <option value="General" {% if profile.category == 'General' %}selected{% endif %}>General</option>
+                        <option value="OBC" {% if profile.category == 'OBC' %}selected{% endif %}>OBC (Other Backward Classes)</option>
+                        <option value="SC" {% if profile.category == 'SC' %}selected{% endif %}>SC (Scheduled Caste)</option>
+                        <option value="ST" {% if profile.category == 'ST' %}selected{% endif %}>ST (Scheduled Tribe)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="district">District (Karnataka) *</label>
+                    <select id="district" name="district" class="form-select">
+                        {% set dists = ['Bangalore Urban', 'Bangalore Rural', 'Mysuru', 'Belagavi', 'Mangaluru', 'Kalaburagi', 'Hubballi-Dharwad', 'Tumakuru', 'Shivamogga', 'Ballari', 'Hassan', 'Udupi'] %}
+                        {% for d in dists %}
+                        <option value="{{ d }}" {% if profile.district == d %}selected{% endif %}>{{ d }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="education_level">Education Level</label>
+                    <select id="education_level" name="education_level" class="form-select">
+                        <option value="Secondary (10th)" {% if profile.education_level == 'Secondary (10th)' %}selected{% endif %}>Secondary (10th / SSLC)</option>
+                        <option value="Higher Secondary (PUC)" {% if profile.education_level == 'Higher Secondary (PUC)' %}selected{% endif %}>Higher Secondary (12th / PUC)</option>
+                        <option value="Diploma" {% if profile.education_level == 'Diploma' %}selected{% endif %}>Diploma / Polytechnic</option>
+                        <option value="Undergraduate" {% if profile.education_level == 'Undergraduate' %}selected{% endif %}>Undergraduate Degree (BA, B.Sc, B.Com, BE)</option>
+                        <option value="Postgraduate" {% if profile.education_level == 'Postgraduate' %}selected{% endif %}>Postgraduate / Doctorate</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="section-divider">
+                <span>Special Eligibility Tags</span>
+            </div>
+
+            <div class="form-row checkbox-row">
+                <div class="checkbox-group">
+                    <input type="checkbox" id="is_student" name="is_student" value="1" {% if profile.is_student %}checked{% endif %}>
+                    <label for="is_student"><strong>Currently Enrolled Student</strong> (Required for Scholarships)</label>
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="disability_status" name="disability_status" value="1" {% if profile.disability_status %}checked{% endif %}>
+                    <label for="disability_status"><strong>Person with Disability (PwD)</strong></label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="occupation">Occupation / Livelihood</label>
+                <input type="text" id="occupation" name="occupation" value="{{ profile.occupation|default('') }}" placeholder="e.g. Student, Small Trader, Farmer, Private Employee" class="form-input">
+            </div>
+
+            <div class="form-group">
+                <label for="address">Residential Address</label>
+                <textarea id="address" name="address" rows="2" class="form-textarea" placeholder="Street, Ward, Area, Pincode">{{ profile.address|default('') }}</textarea>
+            </div>
+
+            <div class="form-action-bar">
+                <button type="submit" class="btn btn-primary">Save Profile &amp; Recalculate Eligibility &rarr;</button>
+                <a href="/dashboard" class="btn btn-outline">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

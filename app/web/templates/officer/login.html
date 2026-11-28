@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}Government Officer Authentication{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="/static/css/officer.css">
+{% endblock %}
+
+{% block body_class %}officer-body{% endblock %}
+
+{% block layout %}
+<div class="officer-auth-container">
+    <div class="officer-auth-box">
+        <div class="officer-auth-header">
+            <span class="auth-shield">🛡️</span>
+            <h2>Government Officer Portal</h2>
+            <p>Departmental Scrutiny, Document Verification &amp; Statutory Approval</p>
+        </div>
+
+        {% if error %}
+        <div class="alert alert-danger">
+            {{ error }}
+        </div>
+        {% endif %}
+
+        <form action="/auth/officer-login" method="POST" class="auth-form">
+            <div class="form-group">
+                <label for="username">Officer Username / Service ID</label>
+                <input type="text" id="username" name="username" value="{{ username|default('') }}" required placeholder="e.g. officer_raman" class="form-input">
+            </div>
+
+            <div class="form-group">
+                <label for="password">Security Password</label>
+                <input type="password" id="password" name="password" required placeholder="Enter secure officer password" class="form-input">
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Authenticate Officer Session &rarr;</button>
+        </form>
+
+        <div class="officer-auth-footer">
+            <div class="demo-box">
+                <p><strong>Evaluation Quick Access:</strong></p>
+                <a href="/auth/demo/officer" class="demo-pill-link">One-Click Demo Officer Login (K. Raman)</a>
+            </div>
+            <div class="return-link">
+                <a href="/">&larr; Return to Public Citizen Portal</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

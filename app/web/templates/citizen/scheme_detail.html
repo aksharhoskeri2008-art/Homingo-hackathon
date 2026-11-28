@@ -1,0 +1,191 @@
+{% extends "citizen/layout.html" %}
+
+{% block title %}{{ scheme.title }}{% endblock %}
+
+{% block content %}
+<div class="container detail-container">
+    <div class="detail-header-card">
+        <div class="detail-header-meta">
+            <span class="badge-cat">{{ scheme.category }}</span>
+            <span class="scheme-code">{{ scheme.code }}</span>
+        </div>
+        <h1 class="scheme-main-title">{{ scheme.title }}</h1>
+        {% if scheme.title_kannada %}
+        <h3 class="kannada-main-subtitle">{{ scheme.title_kannada }}</h3>
+        {% endif %}
+        <p class="dept-lead">🏛️ Administered by <strong>{{ scheme.department }}</strong></p>
+    </div>
+
+    <div class="detail-grid">
+        <!-- Main Info Column -->
+        <div class="detail-main-col">
+            <!-- Overview & Benefits -->
+            <div class="card-box">
+                <h3>Scheme Description &amp; Objective</h3>
+                <p class="body-text">{{ scheme.description }}</p>
+
+                <div class="highlight-benefit-card">
+                    <h4>🎁 Statutory Financial / Welfare Benefits</h4>
+                    <p>{{ scheme.benefits }}</p>
+                </div>
+            </div>
+
+            <!-- Detailed Criteria Checklist -->
+            <div class="card-box">
+                <h3>Eligibility Criteria Rules</h3>
+                <p class="sub-text">Every criterion is evaluated strictly according to official government notifications.</p>
+
+                <div class="criteria-list">
+                    <div class="criterion-item">
+                        <span class="crit-icon">💰</span>
+                        <div class="crit-content">
+                            <strong>Income Ceiling</strong>
+                            <p>
+                                {% if scheme.max_income_limit %}
+                                Annual family income must not exceed ₹{{ "{:,.0f}".format(scheme.max_income_limit) }}.
+                                {% else %}
+                                No specific income cap stipulated for this scheme.
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="criterion-item">
+                        <span class="crit-icon">🎂</span>
+                        <div class="crit-content">
+                            <strong>Age Limits</strong>
+                            <p>
+                                {% if scheme.min_age or scheme.max_age %}
+                                Permitted age range: {{ scheme.min_age|default(0) }} to {{ scheme.max_age|default(100) }} years.
+                                {% else %}
+                                All age groups eligible.
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="criterion-item">
+                        <span class="crit-icon">👥</span>
+                        <div class="crit-content">
+                            <strong>Social Reservation / Caste</strong>
+                            <p>Eligible categories: {{ scheme.allowed_categories|default('All categories') }}.</p>
+                        </div>
+                    </div>
+
+                    <div class="criterion-item">
+                        <span class="crit-icon">🚻</span>
+                        <div class="crit-content">
+                            <strong>Gender Requirement</strong>
+                            <p>{{ scheme.allowed_gender|default('Any') }}.</p>
+                        </div>
+                    </div>
+
+                    {% if scheme.student_required %}
+                    <div class="criterion-item">
+                        <span class="crit-icon">🎓</span>
+                        <div class="crit-content">
+                            <strong>Student Requirement</strong>
+                            <p>Applicant must be currently enrolled in an accredited school, college, or university.</p>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Mandatory Documents Section -->
+            <div class="card-box">
+                <h3>Mandatory Supporting Documents</h3>
+                <p class="sub-text">Prepare clear scanned copies (PDF, JPG, or PNG, max 10MB) before proceeding to apply.</p>
+
+                <div class="docs-checklist">
+                    {% for doc in scheme.required_documents %}
+                    <div class="doc-item">
+                        <span class="doc-icon">📑</span>
+                        <div class="doc-meta">
+                            <strong>{{ doc.title }}</strong>
+                            <p>{{ doc.description }}</p>
+                            <span class="badge-mandatory">Mandatory</span>
+                        </div>
+                    </div>
+                    {% else %}
+                    <p class="text-muted">Standard citizen identification (Aadhaar) required.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar: Personal Eligibility Breakdown -->
+        <div class="detail-side-col">
+            <div class="card-box eligibility-breakdown-card">
+                <h3>Personal Eligibility Assessment</h3>
+
+                {% if user and user.role == 'citizen' %}
+                    {% if eval.is_eligible %}
+                    <div class="eval-result-badge eval-pass">
+                        <span class="big-icon">✅</span>
+                        <h4>You are Eligible! ({{ eval.match_score }}%)</h4>
+                        <p>{{ eval.explanation_en }}</p>
+                    </div>
+                    {% elif eval.status == 'PROFILE_INCOMPLETE' %}
+                    <div class="eval-result-badge eval-warn">
+                        <span class="big-icon">⚠️</span>
+                        <h4>Profile Incomplete</h4>
+                        <p>{{ eval.explanation_en }}</p>
+                        <a href="/profile" class="btn btn-sm btn-outline">Update Profile</a>
+                    </div>
+                    {% else %}
+                    <div class="eval-result-badge eval-fail">
+                        <span class="big-icon">❌</span>
+                        <h4>Not Fully Eligible ({{ eval.match_score }}%)</h4>
+                        <p>{{ eval.explanation_en }}</p>
+                    </div>
+                    {% endif %}
+
+                    {% if eval.matched_criteria %}
+                    <div class="eval-section">
+                        <h5>Matched Criteria ({{ eval.matched_criteria|length }}):</h5>
+                        <ul class="eval-ul ul-pass">
+                            {% for m in eval.matched_criteria %}
+                            <li>✓ {{ m }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+
+                    {% if eval.unmatched_criteria %}
+                    <div class="eval-section">
+                        <h5>Unmatched Criteria ({{ eval.unmatched_criteria|length }}):</h5>
+                        <ul class="eval-ul ul-fail">
+                            {% for u_crit in eval.unmatched_criteria %}
+                            <li>✗ {{ u_crit }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+
+                    <div class="cta-wrap">
+                        {% if eval.is_eligible %}
+                        <a href="/apply/{{ scheme.id }}" class="btn btn-primary btn-block">Apply for this Scheme &rarr;</a>
+                        {% else %}
+                        <a href="/apply/{{ scheme.id }}" class="btn btn-outline btn-block">Proceed to Apply Anyway</a>
+                        {% endif %}
+                    </div>
+                {% else %}
+                    <div class="eval-result-badge eval-neutral">
+                        <span class="big-icon">🔐</span>
+                        <h4>Sign In to Check Eligibility</h4>
+                        <p>Log in with your citizen account to automatically evaluate all criteria against your profile.</p>
+                        <a href="/auth/login" class="btn btn-primary btn-block">Citizen Sign In &rarr;</a>
+                    </div>
+                {% endif %}
+
+                {% if scheme.official_portal_url %}
+                <div class="portal-external-link">
+                    <small>Official Department Portal: <a href="{{ scheme.official_portal_url }}" target="_blank" rel="noopener">Open Government Site &nearr;</a></small>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

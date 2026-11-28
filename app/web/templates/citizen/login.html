@@ -1,0 +1,46 @@
+{% extends "citizen/layout.html" %}
+
+{% block title %}Citizen Login{% endblock %}
+
+{% block content %}
+<div class="container auth-container">
+    <div class="auth-card">
+        <div class="auth-header">
+            <span class="auth-icon">🏛️</span>
+            <h2>Citizen Portal Login</h2>
+            <p>Access your welfare profile, applications, and scheme discovery</p>
+        </div>
+
+        {% if error %}
+        <div class="alert alert-danger">
+            {{ error }}
+        </div>
+        {% endif %}
+
+        <form action="/auth/login" method="POST" class="auth-form">
+            <div class="form-group">
+                <label for="username">Username / Mobile Number</label>
+                <input type="text" id="username" name="username" value="{{ username|default('') }}" required placeholder="Enter username or mobile" class="form-input">
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" required placeholder="Enter your password" class="form-input">
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Sign In &rarr;</button>
+        </form>
+
+        <div class="auth-footer">
+            <p>Don't have a citizen account? <a href="/auth/register">Register New Account</a></p>
+            <div class="demo-box">
+                <p><strong>Quick Hackathon Evaluation Login:</strong></p>
+                <a href="/auth/demo/citizen" class="demo-pill-link">Log In as Demo Citizen (Ravi Kumar)</a>
+            </div>
+            <div class="officer-link-text">
+                <a href="/auth/officer-login">Government Officer Login &rarr;</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

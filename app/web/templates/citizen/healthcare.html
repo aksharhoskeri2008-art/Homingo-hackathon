@@ -1,0 +1,102 @@
+{% extends "citizen/layout.html" %}
+
+{% block title %}Local Healthcare Services &amp; PHC Finder{% endblock %}
+
+{% block content %}
+<div class="container healthcare-container">
+    <div class="page-title-row">
+        <div>
+            <h2>Local Healthcare Services &amp; Hospital Directory</h2>
+            <p>Locate primary health centers, government general hospitals, and facilities empaneled under Ayushman Bharat - Arogya Karnataka.</p>
+        </div>
+        <div class="emergency-badge">
+            <span class="em-icon">🚑</span>
+            <div>
+                <strong>Emergency Medical Service</strong>
+                <span class="em-phone">Call 108 / 112 (Toll Free)</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Arogya Karnataka Scheme Callout -->
+    <div class="card-box healthcare-banner">
+        <div class="banner-badge">Cashless Treatment Scheme</div>
+        <h3>Ayushman Bharat - Arogya Karnataka (AB-ArK)</h3>
+        <p>Provides up to ₹5,00,000 per family per annum for eligible secondary and tertiary care in government and empaneled private hospitals across Karnataka.</p>
+        <div class="banner-actions">
+            <a href="/schemes/3" class="btn btn-primary">Check Arogya Karnataka Details &rarr;</a>
+            <a href="/apply/3" class="btn btn-outline">Apply for Digital Health Card</a>
+        </div>
+    </div>
+
+    <!-- Health Centers Directory Grid -->
+    <div class="section-header">
+        <h3>Primary Health Centers (PHCs) &amp; Public Hospitals in Bangalore Urban</h3>
+        <p>Operational hours: 8:00 AM - 4:00 PM (Emergency 24x7 at General Hospitals)</p>
+    </div>
+
+    <div class="phc-grid">
+        <div class="phc-card">
+            <div class="phc-type">Primary Health Center (PHC)</div>
+            <h4>Malleshwaram Primary Health Center</h4>
+            <p class="phc-loc">📍 7th Cross, Margosa Road, Malleshwaram, Bangalore - 560003</p>
+            <div class="services-chips">
+                <span class="chip">OPD Consultations</span>
+                <span class="chip">Maternal &amp; Child Health</span>
+                <span class="chip">Free Essential Medicines</span>
+                <span class="chip">Immunization</span>
+            </div>
+            <div class="phc-footer">
+                <span>Contact: 080-23348912</span>
+                <span class="status-open">Open Today</span>
+            </div>
+        </div>
+
+        <div class="phc-card">
+            <div class="phc-type">Primary Health Center (PHC)</div>
+            <h4>Jayanagar 4th Block Urban PHC</h4>
+            <p class="phc-loc">📍 9th Main, Jayanagar 4th Block, Bangalore - 560011</p>
+            <div class="services-chips">
+                <span class="chip">General Medicine</span>
+                <span class="chip">Diabetes &amp; BP Screening</span>
+                <span class="chip">Free Diagnostic Labs</span>
+            </div>
+            <div class="phc-footer">
+                <span>Contact: 080-26631245</span>
+                <span class="status-open">Open Today</span>
+            </div>
+        </div>
+
+        <div class="phc-card phc-major">
+            <div class="phc-type">Government General Hospital</div>
+            <h4>KC General Hospital (Super Specialty)</h4>
+            <p class="phc-loc">📍 5th Cross, Malleshwaram West, Bangalore - 560003</p>
+            <div class="services-chips">
+                <span class="chip">24x7 Emergency &amp; Trauma</span>
+                <span class="chip">ICU &amp; Surgery</span>
+                <span class="chip">Dialysis Center</span>
+                <span class="chip">AB-ArK Helpdesk</span>
+            </div>
+            <div class="phc-footer">
+                <span>Helpdesk: 080-23341771</span>
+                <span class="status-open">24x7 Emergency</span>
+            </div>
+        </div>
+
+        <div class="phc-card phc-major">
+            <div class="phc-type">Apex Autonomous Institute</div>
+            <h4>Victoria Hospital &amp; Bowring Hospital Complex</h4>
+            <p class="phc-loc">📍 Fort Road, Near City Market, Bangalore - 560002</p>
+            <div class="services-chips">
+                <span class="chip">Tertiary Super Specialty</span>
+                <span class="chip">Burn Care Unit</span>
+                <span class="chip">Cardiology &amp; Oncology</span>
+            </div>
+            <div class="phc-footer">
+                <span>Helpdesk: 080-26701150</span>
+                <span class="status-open">24x7 Emergency</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

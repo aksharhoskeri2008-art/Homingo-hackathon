@@ -1,0 +1,98 @@
+{% extends "officer/layout.html" %}
+
+{% block title %}Application Verification Queue{% endblock %}
+{% block officer_title %}Assigned Applications Verification Queue{% endblock %}
+
+{% block content %}
+<div class="officer-queue-container">
+    <!-- Queue Filter & Search Toolbar -->
+    <div class="card-box queue-toolbar-box">
+        <form action="/officer/queue" method="GET" class="queue-filter-form">
+            <div class="search-input-wrap">
+                <span class="search-icon">🔍</span>
+                <input type="text" name="search" value="{{ search }}" placeholder="Search by tracking number, applicant name, or scheme..." class="form-input">
+            </div>
+
+            <div class="status-filter-pills">
+                <a href="/officer/queue?status=ALL" class="pill-filter {% if status_filter == 'ALL' %}active{% endif %}">All</a>
+                <a href="/officer/queue?status=SUBMITTED" class="pill-filter {% if status_filter == 'SUBMITTED' %}active{% endif %}">New Submissions</a>
+                <a href="/officer/queue?status=UNDER_VERIFICATION" class="pill-filter {% if status_filter == 'UNDER_VERIFICATION' %}active{% endif %}">Under Verification</a>
+                <a href="/officer/queue?status=CORRECTION_REQUESTED" class="pill-filter {% if status_filter == 'CORRECTION_REQUESTED' %}active{% endif %}">Correction Requested</a>
+                <a href="/officer/queue?status=APPROVED" class="pill-filter {% if status_filter == 'APPROVED' %}active{% endif %}">Approved</a>
+                <a href="/officer/queue?status=REJECTED" class="pill-filter {% if status_filter == 'REJECTED' %}active{% endif %}">Rejected</a>
+            </div>
+
+            <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+        </form>
+    </div>
+
+    <!-- Applications Table -->
+    <div class="card-box" style="margin-top: 1.5rem;">
+        <div class="box-header">
+            <h3>Applications List ({{ applications|length }} records)</h3>
+        </div>
+
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Tracking #</th>
+                        <th>Applicant Details</th>
+                        <th>Scheme</th>
+                        <th>Category</th>
+                        <th>Submission Date</th>
+                        <th>AI Pre-Score</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in applications %}
+                    <tr>
+                        <td>
+                            <strong class="tracking-code">{{ a.tracking_number }}</strong>
+                        </td>
+                        <td>
+                            <div class="applicant-cell">
+                                <strong>{{ a.applicant_name }}</strong>
+                                <small class="text-muted">📞 {{ a.applicant_phone }}</small>
+                            </div>
+                        </td>
+                        <td>{{ a.scheme_title }}</td>
+                        <td><span class="badge-cat-sm">{{ a.scheme_category }}</span></td>
+                        <td>{{ a.submitted_at[:10] }}</td>
+                        <td>
+                            <span class="ai-score-pill {% if a.ai_match_score >= 80 %}score-high{% else %}score-mid{% endif %}">
+                                🤖 {{ a.ai_match_score }}%
+                            </span>
+                        </td>
+                        <td>
+                            {% if a.status == 'APPROVED' %}
+                            <span class="status-pill status-approved">Approved</span>
+                            {% elif a.status == 'REJECTED' %}
+                            <span class="status-pill status-rejected">Rejected</span>
+                            {% elif a.status == 'CORRECTION_REQUESTED' %}
+                            <span class="status-pill status-correction">Correction Req.</span>
+                            {% elif a.status == 'UNDER_VERIFICATION' %}
+                            <span class="status-pill status-review">Under Verification</span>
+                            {% else %}
+                            <span class="status-pill status-pending">Submitted</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="/officer/review/{{ a.id }}" class="btn-sm btn-primary">Open Dossier &rarr;</a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted" style="padding: 2.5rem;">
+                            No applications match the selected criteria.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

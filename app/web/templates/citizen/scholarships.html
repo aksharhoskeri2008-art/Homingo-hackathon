@@ -1,0 +1,47 @@
+{% extends "citizen/layout.html" %}
+
+{% block title %}Student Scholarship Portal (SSP Hub){% endblock %}
+
+{% block content %}
+<div class="container scholarships-container">
+    <div class="page-title-row">
+        <div>
+            <h2>Student Scholarship Support Portal</h2>
+            <p>Unified digital access to pre-matric, post-matric, fee reimbursement, and merit scholarships for Karnataka students.</p>
+        </div>
+        <div class="academic-year-badge">
+            Academic Year: <strong>2025–2026 / 2026–2027</strong>
+        </div>
+    </div>
+
+    <!-- Scholarship Notice -->
+    <div class="card-box ssp-banner">
+        <div class="banner-badge">State Scholarship Portal (SSP)</div>
+        <h3>Post-Matric &amp; Professional Tuition Fee Concessions</h3>
+        <p>Direct Benefit Transfer (DBT) directly into Aadhaar-seeded student bank accounts. Open for Scheduled Castes (SC), Scheduled Tribes (ST), Backward Classes (OBC), and Economically Weaker Sections (EWS).</p>
+    </div>
+
+    <div class="schemes-grid">
+        {% for s in scholarships %}
+        <div class="scheme-card eligible-card">
+            <span class="cat-badge">{{ s.category }}</span>
+            <h3 class="scheme-title">{{ s.title }}</h3>
+            <p class="dept-name">🏛️ {{ s.department }}</p>
+            <p class="scheme-desc">{{ s.description }}</p>
+
+            <div class="scheme-benefit-box">
+                <strong>Grant Amount:</strong>
+                <p>{{ s.benefits }}</p>
+            </div>
+
+            <div class="scheme-card-actions">
+                <a href="/schemes/{{ s.id }}" class="btn btn-outline">Check Eligibility</a>
+                <a href="/apply/{{ s.id }}" class="btn btn-primary">Apply Online &rarr;</a>
+            </div>
+        </div>
+        {% else %}
+        <p class="text-muted">No scholarships listed at this time.</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

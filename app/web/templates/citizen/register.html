@@ -1,0 +1,66 @@
+{% extends "citizen/layout.html" %}
+
+{% block title %}Citizen Registration{% endblock %}
+
+{% block content %}
+<div class="container auth-container">
+    <div class="auth-card register-card">
+        <div class="auth-header">
+            <span class="auth-icon">📝</span>
+            <h2>Citizen Account Registration</h2>
+            <p>Create your citizen profile to unlock personalized government schemes</p>
+        </div>
+
+        {% if error %}
+        <div class="alert alert-danger">
+            {{ error }}
+        </div>
+        {% endif %}
+
+        <form action="/auth/register" method="POST" class="auth-form">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="full_name">Full Name (as on Aadhaar) *</label>
+                    <input type="text" id="full_name" name="full_name" value="{{ full_name|default('') }}" required placeholder="e.g. Ramesh S. Patil" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label for="username">Username *</label>
+                    <input type="text" id="username" name="username" value="{{ username|default('') }}" required placeholder="e.g. ramesh_patil" class="form-input">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="phone">Mobile Number *</label>
+                    <input type="tel" id="phone" name="phone" value="{{ phone|default('') }}" required placeholder="10-digit mobile number" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label for="email">Email Address (Optional)</label>
+                    <input type="email" id="email" name="email" value="{{ email|default('') }}" placeholder="name@example.com" class="form-input">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="password">Create Password *</label>
+                    <input type="password" id="password" name="password" required placeholder="Minimum 6 characters" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label for="confirm_password">Confirm Password *</label>
+                    <input type="password" id="confirm_password" name="confirm_password" required placeholder="Re-enter password" class="form-input">
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Complete Registration &rarr;</button>
+        </form>
+
+        <div class="auth-footer">
+            <p>Already have an account? <a href="/auth/login">Sign In here</a></p>
+            <div class="demo-box">
+                <p>Or test immediately with pre-configured demo account:</p>
+                <a href="/auth/demo/citizen" class="demo-pill-link">One-Click Demo Citizen Login</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
