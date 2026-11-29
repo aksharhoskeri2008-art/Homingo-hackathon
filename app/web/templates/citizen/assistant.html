@@ -1,0 +1,185 @@
+<!-- JANASEVA AI - Citizen AI Assistant & Real-Time Voice Screen -->
+<div id="janasevaAssistantContainer" class="assistant-container" data-assistant="citizen">
+    <!-- Floating Launcher Button -->
+    <div class="assistant-launcher" id="assistantLauncher" title="Open AI Assistant &amp; Voice Call">
+        <button type="button" class="launcher-btn" id="assistantLauncherBtn" aria-label="Open Assistant">
+            <span class="launcher-icon">🤖</span>
+            <span class="launcher-label">Assistant &amp; Voice</span>
+            <span class="launcher-pulse"></span>
+        </button>
+    </div>
+
+    <!-- Assistant Chat Drawer -->
+    <div class="assistant-drawer" id="assistantDrawer" style="display: none;" aria-hidden="true">
+        <div class="drawer-header">
+            <div class="drawer-title-group">
+                <span class="drawer-avatar">🏛️</span>
+                <div>
+                    <h3 class="drawer-title">Janaseva AI Assistant</h3>
+                    <span class="drawer-status"><span class="status-dot"></span> Online • Multilingual</span>
+                </div>
+            </div>
+            <div class="drawer-actions">
+                <button type="button" class="btn-voice-toggle" id="drawerSwitchToVoiceBtn" title="Start Live Voice Call">
+                    <span class="voice-icon">🎙️</span> Voice Call
+                </button>
+                <button type="button" class="drawer-close" id="drawerCloseBtn" aria-label="Close Assistant">&times;</button>
+            </div>
+        </div>
+
+        <!-- Chat Messages Feed -->
+        <div class="chat-messages" id="chatMessages">
+            <div class="message assistant-msg">
+                <div class="message-bubble">
+                    <p>Namaste! I am your Janaseva digital welfare assistant. How may I assist you with government schemes, ration cards, scholarships, or certificates today?</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick confirmation (Yes/No) actions container -->
+        <div class="chat-confirmation-bar" id="chatConfirmationBar" style="display: none;">
+            <div class="confirmation-prompt" id="chatConfirmationPrompt"></div>
+            <div class="confirmation-btns">
+                <button type="button" class="btn-confirm-yes" id="chatConfirmYesBtn">Yes</button>
+                <button type="button" class="btn-confirm-no" id="chatConfirmNoBtn">No</button>
+            </div>
+        </div>
+
+        <!-- Suggested Actions / Follow-ups -->
+        <div class="chat-suggestions" id="chatSuggestions" style="display: none;"></div>
+
+        <!-- Typing Indicator -->
+        <div class="chat-typing-indicator" id="chatTypingIndicator" style="display: none;">
+            <div class="typing-bubble">
+                <span class="dot"></span>
+                <span class="dot"></span>
+                <span class="dot"></span>
+            </div>
+            <small class="typing-text">Janaseva AI is thinking...</small>
+        </div>
+
+        <!-- Chat Input Footer -->
+        <div class="chat-footer">
+            <form id="chatForm" class="chat-input-row">
+                <input
+                    type="text"
+                    id="chatInput"
+                    class="chat-input"
+                    placeholder="Type your question or scheme query..."
+                    autocomplete="off"
+                    maxlength="1000"
+                />
+                <button type="button" class="btn-chat-voice" id="chatLaunchVoiceBtn" title="Speak via Voice">
+                    🎙️
+                </button>
+                <button type="submit" class="btn-chat-send" id="chatSendBtn" aria-label="Send Message">
+                    <span>Send</span> &rarr;
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Voice Screen Panel / Modal -->
+    <div class="voice-panel-overlay" id="voicePanelOverlay" style="display: none;">
+        <div class="voice-panel-card" id="voicePanelCard" role="dialog" aria-modal="true" aria-labelledby="voiceCardTitle">
+            <!-- Voice Header -->
+            <div class="voice-card-header">
+                <div class="voice-header-left">
+                    <span class="voice-badge-icon">🎙️</span>
+                    <div>
+                        <h3 id="voiceCardTitle" class="voice-title">Janaseva Voice Assistant</h3>
+                        <div class="voice-status-line">
+                            <span class="status-indicator-dot" id="voiceStatusDot"></span>
+                            <span id="voiceStatusText" class="voice-status-label">Initializing voice...</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="voice-header-right">
+                    <button type="button" class="btn-voice-minimize" id="voiceTypeInsteadBtn" title="Type instead">
+                        💬 Type Instead
+                    </button>
+                    <button type="button" class="voice-card-close" id="voiceCloseBtn" aria-label="End call and close">&times;</button>
+                </div>
+            </div>
+
+            <!-- Headphones & Mic Advice Banner -->
+            <div class="voice-hint-banner" id="voiceHintBanner">
+                <span class="hint-icon">🎧</span>
+                <span>Recommendation: Use headphones to avoid audio feedback. Speak naturally in your selected language.</span>
+            </div>
+
+            <!-- Error / Warning Banner -->
+            <div class="voice-alert-banner" id="voiceAlertBanner" style="display: none;"></div>
+
+            <!-- Visualizer & Microphone Centerpiece -->
+            <div class="voice-visualizer-container">
+                <div class="visualizer-rings" id="visualizerRings">
+                    <div class="ring ring-1"></div>
+                    <div class="ring ring-2"></div>
+                    <div class="ring ring-3"></div>
+                </div>
+                <div class="mic-circle" id="voiceMicCircle">
+                    <span class="mic-icon" id="voiceMicIcon">🎙️</span>
+                </div>
+                <div class="voice-activity-label" id="voiceActivityLabel">Ready to listen</div>
+            </div>
+
+            <!-- Live Speech & Assistant Transcript Box -->
+            <div class="voice-transcript-box" id="voiceTranscriptBox">
+                <div class="transcript-entry user-entry" id="voiceUserTranscriptWrap" style="display: none;">
+                    <span class="speaker-tag">You:</span>
+                    <p class="transcript-text" id="voiceUserTranscript"></p>
+                </div>
+                <div class="transcript-entry assistant-entry" id="voiceAssistantTranscriptWrap">
+                    <span class="speaker-tag">Assistant:</span>
+                    <p class="transcript-text" id="voiceAssistantText">Connecting to voice channel...</p>
+                </div>
+                <!-- Dynamic Application Reference Card when submitted -->
+                <div id="voiceAppCardContainer" class="voice-card-slot" style="display: none;"></div>
+                <!-- Document verified event message -->
+                <div id="voiceDocVerifiedNotice" class="voice-card-slot" style="display: none;"></div>
+            </div>
+
+            <!-- Mid-Call Document Upload Drawer / Section -->
+            <div class="voice-mid-call-section">
+                <div class="mid-call-header">
+                    <h4>📑 Mid-Call Document Upload</h4>
+                    <span class="text-muted" style="font-size: 0.8rem;">Upload documents while staying on call</span>
+                </div>
+                <form id="voiceMidCallForm" class="mid-call-form mt-2">
+                    <div class="mid-call-inputs">
+                        <select id="midCallDocType" class="form-select form-select-sm" required>
+                            <option value="aadhaar">Aadhaar Card</option>
+                            <option value="income">Income Certificate</option>
+                            <option value="caste">Caste Certificate</option>
+                            <option value="domicile">Domicile / Residence Certificate</option>
+                            <option value="marksheet">Marksheet / Education Certificate</option>
+                            <option value="shop_lease">Commercial / Shop Lease Agreement</option>
+                        </select>
+                        <input
+                            type="file"
+                            id="midCallFileInput"
+                            class="form-control form-control-sm"
+                            accept=".png,.jpg,.jpeg,.pdf"
+                            required
+                        />
+                        <button type="submit" id="midCallUploadBtn" class="btn btn-outline btn-sm">
+                            Upload &amp; Verify
+                        </button>
+                    </div>
+                    <div id="midCallStatusMsg" class="mid-call-status-msg mt-1" style="display: none;"></div>
+                </form>
+            </div>
+
+            <!-- Voice Controls Footer -->
+            <div class="voice-footer-controls">
+                <button type="button" class="btn-voice-ctl btn-mute" id="voiceMuteToggleBtn" title="Mute/Unmute Mic">
+                    <span id="voiceMuteIcon">🎤</span> <span id="voiceMuteText">Mute</span>
+                </button>
+                <button type="button" class="btn-voice-ctl btn-end-call" id="voiceEndCallBtn" title="Hang Up">
+                    🛑 End Call
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

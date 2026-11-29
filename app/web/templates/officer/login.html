@@ -1,51 +1,55 @@
 {% extends "base.html" %}
 
-{% block title %}Government Officer Authentication{% endblock %}
+{% block title %}Officer Sign In - JANASEVA AI{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="/static/css/officer.css">
+<link rel="stylesheet" href="/assets/css/officer.css">
 {% endblock %}
 
 {% block body_class %}officer-body{% endblock %}
 
 {% block layout %}
-<div class="officer-auth-container">
+<div class="officer-auth-container" data-page="officer_login">
     <div class="officer-auth-box">
         <div class="officer-auth-header">
             <span class="auth-shield">🛡️</span>
-            <h2>Government Officer Portal</h2>
-            <p>Departmental Scrutiny, Document Verification &amp; Statutory Approval</p>
+            <h2 data-i18n="auth.officer_login_title">Government Officer Sign In</h2>
+            <p>Verification Desk, Document Scrutiny &amp; Statutory Approvals</p>
         </div>
 
-        {% if error %}
-        <div class="alert alert-danger">
-            {{ error }}
-        </div>
-        {% endif %}
+        <div id="formError" class="alert alert-danger" style="display: none;"></div>
 
-        <form action="/auth/officer-login" method="POST" class="auth-form">
+        <form id="officerLoginForm" class="auth-form" novalidate>
             <div class="form-group">
-                <label for="username">Officer Username / Service ID</label>
-                <input type="text" id="username" name="username" value="{{ username|default('') }}" required placeholder="e.g. officer_raman" class="form-input">
+                <label for="officerName" data-i18n="auth.officer_name_label">Officer Name / Service ID *</label>
+                <input type="text" id="officerName" name="name" required placeholder="e.g. Officer K. Raman" class="form-input" autocomplete="username">
+                <div id="nameError" class="field-error"></div>
             </div>
 
             <div class="form-group">
-                <label for="password">Security Password</label>
-                <input type="password" id="password" name="password" required placeholder="Enter secure officer password" class="form-input">
+                <label for="officerPassword" data-i18n="auth.officer_password_label">Officer Password *</label>
+                <input type="password" id="officerPassword" name="password" required placeholder="Enter officer password" class="form-input" autocomplete="current-password">
+                <div id="passwordError" class="field-error"></div>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block">Authenticate Officer Session &rarr;</button>
+            <button type="submit" id="officerLoginBtn" class="btn btn-primary btn-block" data-i18n="auth.officer_sign_in_btn">Sign In to Officer Desk &rarr;</button>
         </form>
 
         <div class="officer-auth-footer">
+            {% if demo_mode %}
             <div class="demo-box">
-                <p><strong>Evaluation Quick Access:</strong></p>
-                <a href="/auth/demo/officer" class="demo-pill-link">One-Click Demo Officer Login (K. Raman)</a>
+                <p><strong>Evaluation Fast Access:</strong></p>
+                <button type="button" id="demoFastOfficerBtn" class="demo-pill-link">One-Click Fast Officer Sign In (K. Raman)</button>
             </div>
+            {% endif %}
             <div class="return-link">
                 <a href="/">&larr; Return to Public Citizen Portal</a>
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="/assets/js/pages/officer_login.js"></script>
 {% endblock %}

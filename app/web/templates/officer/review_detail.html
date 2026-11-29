@@ -1,216 +1,106 @@
 {% extends "officer/layout.html" %}
 
-{% block title %}Application Review - {{ app.tracking_number }}{% endblock %}
-{% block officer_title %}Statutory Dossier Review &bull; {{ app.tracking_number }}{% endblock %}
+{% block title %}Application Review Dossier - JANASEVA AI{% endblock %}
+{% block officer_title %}Statutory Dossier Scrutiny &amp; Verification{% endblock %}
 
 {% block content %}
-<div class="officer-review-container">
-    {% if request.query_params.get("updated") %}
-    <div class="alert alert-success">
-        ✅ Official verification decision and remarks recorded successfully. Citizen notified.
-    </div>
-    {% endif %}
-
-    <!-- Top Dossier Summary -->
-    <div class="card-box review-header-box">
-        <div class="dossier-meta-row">
-            <div>
-                <span class="tracking-pill">{{ app.tracking_number }}</span>
-                <h2>{{ app.scheme_title }}</h2>
-                <p class="dept-text">Department: {{ app.department }} &bull; Lodged: {{ app.submitted_at[:16] }}</p>
-            </div>
-            <div class="dossier-status-block">
-                <span class="status-label">Current Decision:</span>
-                {% if app.status == 'APPROVED' %}
-                <span class="status-pill status-approved status-lg">Approved</span>
-                {% elif app.status == 'REJECTED' %}
-                <span class="status-pill status-rejected status-lg">Rejected</span>
-                {% elif app.status == 'CORRECTION_REQUESTED' %}
-                <span class="status-pill status-correction status-lg">Correction Requested</span>
-                {% elif app.status == 'UNDER_VERIFICATION' %}
-                <span class="status-pill status-review status-lg">Under Verification</span>
-                {% else %}
-                <span class="status-pill status-pending status-lg">Submitted</span>
-                {% endif %}
-            </div>
-        </div>
+<div class="officer-review-container" data-page="officer_review_detail">
+    <div class="mb-3">
+        <a href="/officer/queue" class="btn-sm btn-outline">&larr; Back to Review Queue</a>
     </div>
 
-    <!-- 2-Column Split: Dossier Details & Decision Action Panel -->
-    <div class="review-split-grid">
-        <!-- Left: Dossier Data, Documents & AI Pre-check -->
-        <div class="review-left-col">
-            <!-- 1. Applicant Profile vs Scheme Criteria -->
-            <div class="card-box">
-                <div class="box-header">
-                    <h3>1. Applicant Declared Profile &amp; Demographics</h3>
-                </div>
-                <div class="dossier-data-grid">
-                    <div class="data-pair">
-                        <span class="label">Full Legal Name:</span>
-                        <span class="value"><strong>{{ app.applicant_name }}</strong></span>
-                    </div>
-                    <div class="data-pair">
-                        <span class="label">Age / Gender:</span>
-                        <span class="value">{{ app.age }} Years / {{ app.gender }} (DOB: {{ app.dob }})</span>
-                    </div>
-                    <div class="data-pair">
-                        <span class="label">Jurisdiction / District:</span>
-                        <span class="value">{{ app.district }}</span>
-                    </div>
-                    <div class="data-pair">
-                        <span class="label">Certified Family Income:</span>
-                        <span class="value"><strong>₹{{ "{:,.0f}".format(app.annual_family_income|default(0)) }}</strong></span>
-                    </div>
-                    <div class="data-pair">
-                        <span class="label">Social Category:</span>
-                        <span class="value">{{ app.category }}</span>
-                    </div>
-                    <div class="data-pair">
-                        <span class="label">Education Level:</span>
-                        <span class="value">{{ app.education_level }}</span>
-                    </div>
-                    <div class="data-pair">
-                        <span class="label">Student Status:</span>
-                        <span class="value">{% if app.is_student %}Yes (Enrolled){% else %}No{% endif %}</span>
-                    </div>
-                    <div class="data-pair">
-                        <span class="label">Contact Phone:</span>
-                        <span class="value">📞 {{ app.applicant_phone }}</span>
-                    </div>
-                </div>
+    <!-- Conflict Alert Banner (for 409 status changes) -->
+    <div id="conflictAlertBanner" class="alert-banner alert-warning mb-3 p-3 border-left-4" style="display: none; background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 6px;">
+        <strong id="conflictBannerTitle">Application was changed by someone else.</strong>
+        <p class="m-0 text-muted" id="conflictBannerSub">Reloading latest dossier...</p>
+    </div>
 
-                {% if form_data %}
-                <div class="form-data-sub-box">
-                    <h4>Application Specific Declarations:</h4>
-                    <div class="dossier-data-grid">
-                        {% for k, v in form_data.items() %}
-                        <div class="data-pair">
-                            <span class="label">{{ k|replace('_', ' ')|title }}:</span>
-                            <span class="value">{{ v }}</span>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-                {% endif %}
+    <!-- Main Dynamic Dossier Container -->
+    <div id="reviewDetailContainer">
+        <!-- Dynamically loaded by officer_review_detail.js via /api/v1/officer/applications/{ref_no} -->
+    </div>
+
+    <!-- Universal Officer Action Modal Dialog (Approve, Reject, Request Documents) -->
+    <div class="modal-overlay" id="officerActionModalOverlay" style="display: none;">
+        <div class="modal-card" id="officerActionModalCard" role="dialog" aria-modal="true" aria-labelledby="officerModalTitle">
+            <div class="modal-header">
+                <h3 id="officerModalTitle">Confirm Action</h3>
+                <button type="button" class="modal-close" id="officerModalCloseBtn" aria-label="Close dialog">&times;</button>
             </div>
+            <div class="modal-body" id="officerModalBody">
+                <p id="officerModalPrompt" class="mb-3"></p>
 
-            <!-- 2. AI Pre-Verification & OCR Consistency Findings -->
-            <div class="card-box ai-precheck-box">
-                <div class="box-header">
-                    <h3>2. AI Automated Document OCR &amp; Consistency Assessment</h3>
-                    <span class="ai-score-tag">Match Confidence: {{ app.ai_match_score }}%</span>
+                <!-- Rejection / General Remarks Form Group -->
+                <div class="form-group mb-3" id="officerRemarksGroup" style="display: none;">
+                    <label for="officerRemarksInput" id="officerRemarksLabel" style="font-weight: 600; font-size: 0.9rem;">
+                        Officer Remarks: <span class="text-danger" id="remarksRequiredTag">*</span>
+                    </label>
+                    <textarea
+                        id="officerRemarksInput"
+                        class="form-control mt-1"
+                        rows="3"
+                        placeholder="Enter official departmental scrutiny notes or reasons..."
+                        maxlength="500"
+                    ></textarea>
+                    <small class="text-muted" id="officerRemarksHelp">Remarks are mandatory when rejecting an application.</small>
                 </div>
-                <p class="ai-disclaimer">
-                    🤖 <em>Preliminary AI Assessment: Cross-references extracted document OCR values against citizen declarations. Requires officer confirmation.</em>
-                </p>
 
-                <div class="ai-notes-quote">
-                    {{ app.ai_preliminary_notes|default('Preliminary field checks complete.') }}
-                </div>
-
-                {% if documents %}
-                <div class="ocr-inspection-cards">
-                    {% for d in documents %}
-                    <div class="ocr-card">
-                        <div class="ocr-card-top">
-                            <span class="doc-badge">{{ d.doc_type }}</span>
-                            <span class="file-name">{{ d.original_filename }} ({{ (d.file_size / 1024)|round(1) }} KB)</span>
-                            <span class="ocr-conf">OCR Confidence: {{ (d.ocr_confidence * 100)|round(0) }}%</span>
-                        </div>
-
-                        <!-- Extracted OCR Fields -->
-                        <div class="ocr-extracted-preview">
-                            <strong>Extracted Certificate Fields:</strong>
-                            <pre class="ocr-json-block">{{ d.ocr_data|tojson(indent=2) }}</pre>
-                        </div>
-
-                        <!-- Discrepancy Warnings -->
-                        {% if d.discrepancies %}
-                        <div class="discrepancy-alert">
-                            ⚠️ <strong>Potential Discrepancies Detected:</strong>
-                            <ul>
-                                {% for disc in d.discrepancies %}
-                                <li>{{ disc }}</li>
-                                {% endfor %}
-                            </ul>
-                        </div>
-                        {% else %}
-                        <div class="consistency-pass">
-                            ✓ Extracted name, identifier, and criteria match citizen declarations.
-                        </div>
-                        {% endif %}
+                <!-- Request Documents Checkboxes Group -->
+                <div class="form-group mb-3" id="officerRequestDocsGroup" style="display: none;">
+                    <label style="font-weight: 600; font-size: 0.9rem;" class="mb-2 d-block">
+                        Select Missing Documents to Request from Citizen: <span class="text-danger">*</span>
+                    </label>
+                    <div class="d-flex flex-column gap-2 p-3 bg-light border rounded" id="officerDocCheckboxesContainer">
+                        <label class="form-check-label d-flex align-items-center gap-2">
+                            <input type="checkbox" name="reqDocType" value="aadhaar" class="form-check-input">
+                            <span>Aadhaar Identity Card (aadhaar)</span>
+                        </label>
+                        <label class="form-check-label d-flex align-items-center gap-2">
+                            <input type="checkbox" name="reqDocType" value="income" class="form-check-input">
+                            <span>Income Certificate (income)</span>
+                        </label>
+                        <label class="form-check-label d-flex align-items-center gap-2">
+                            <input type="checkbox" name="reqDocType" value="caste" class="form-check-input">
+                            <span>Caste / Community Certificate (caste)</span>
+                        </label>
+                        <label class="form-check-label d-flex align-items-center gap-2">
+                            <input type="checkbox" name="reqDocType" value="domicile" class="form-check-input">
+                            <span>Domicile / Residence Certificate (domicile)</span>
+                        </label>
+                        <label class="form-check-label d-flex align-items-center gap-2">
+                            <input type="checkbox" name="reqDocType" value="marksheet" class="form-check-input">
+                            <span>Educational Marksheet / Transcript (marksheet)</span>
+                        </label>
+                        <label class="form-check-label d-flex align-items-center gap-2">
+                            <input type="checkbox" name="reqDocType" value="shop_lease" class="form-check-input">
+                            <span>Commercial / Shop Lease Agreement (shop_lease)</span>
+                        </label>
                     </div>
-                    {% endfor %}
+
+                    <div class="mt-3">
+                        <label for="officerReqMessageInput" style="font-weight: 600; font-size: 0.88rem;">Citizen Notification Message:</label>
+                        <textarea
+                            id="officerReqMessageInput"
+                            class="form-control mt-1"
+                            rows="2"
+                            placeholder="Explain to the citizen what document is needed and why..."
+                            maxlength="500"
+                        ></textarea>
+                    </div>
                 </div>
-                {% else %}
-                <p class="text-muted">No documents uploaded with this application.</p>
-                {% endif %}
+
+                <!-- Error feedback inside modal -->
+                <div id="officerModalError" class="alert-banner alert-danger mt-2 p-2" style="display: none; font-size: 0.85rem;"></div>
             </div>
-        </div>
-
-        <!-- Right: Official Statutory Decision Action Panel -->
-        <div class="review-right-col">
-            <div class="card-box action-panel-box">
-                <div class="box-header">
-                    <h3>Record Official Decision</h3>
-                </div>
-                <p class="panel-sub">Select statutory action and provide mandatory departmental remarks.</p>
-
-                <form action="/officer/action/{{ app.id }}" method="POST" class="officer-decision-form">
-                    <div class="form-group">
-                        <label for="action"><strong>Statutory Decision Action *</strong></label>
-                        <select id="action" name="action" required class="form-select action-selector">
-                            <option value="APPROVE" {% if app.status == 'APPROVED' %}selected{% endif %}>✅ APPROVE (Grant Statutory Benefit / Certificate)</option>
-                            <option value="UNDER_VERIFICATION" {% if app.status == 'UNDER_VERIFICATION' %}selected{% endif %}>🔍 UNDER VERIFICATION (Mark for Field Inspection)</option>
-                            <option value="CORRECTION" {% if app.status == 'CORRECTION_REQUESTED' %}selected{% endif %}>⚠️ REQUEST CORRECTION (Demand Clarification / New Docs)</option>
-                            <option value="REJECT" {% if app.status == 'REJECTED' %}selected{% endif %}>❌ REJECT (Does not meet statutory criteria)</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="remarks"><strong>Official Verification Remarks * (Mandatory)</strong></label>
-                        <textarea id="remarks" name="remarks" rows="5" required placeholder="Specify reason for approval, specific corrections requested, or statutory grounds for rejection..." class="form-textarea"></textarea>
-                        <small class="field-hint">Remarks are recorded in the permanent audit trail and communicated to the citizen.</small>
-                    </div>
-
-                    <div class="officer-identity-confirm">
-                        <span>Signing Officer: <strong>{{ user.full_name }}</strong></span>
-                    </div>
-
-                    <button type="submit" class="btn btn-primary btn-block btn-lg">Submit Official Decision &rarr;</button>
-                </form>
-            </div>
-
-            <!-- Verification History / Audit Trail -->
-            <div class="card-box history-box">
-                <div class="box-header">
-                    <h3>Decision Audit Trail</h3>
-                </div>
-                <div class="history-list">
-                    {% for h in history %}
-                    <div class="history-item">
-                        <div class="history-meta">
-                            <strong>{{ h.officer_name }}</strong>
-                            <span class="history-time">{{ h.created_at[:16] }}</span>
-                        </div>
-                        <div class="history-change">
-                            State transition: <strong>{{ h.previous_status }} &rarr; {{ h.new_status }}</strong>
-                        </div>
-                        <div class="history-remarks">
-                            "{{ h.remarks }}"
-                        </div>
-                    </div>
-                    {% else %}
-                    <p class="text-muted text-center" style="padding: 1rem 0;">No previous officer actions on this record.</p>
-                    {% endfor %}
-                </div>
-            </div>
-
-            <div class="back-link-box">
-                <a href="/officer/queue" class="btn btn-outline btn-block">&larr; Return to Application Queue</a>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" id="officerModalCancelBtn">Cancel</button>
+                <button type="button" class="btn btn-primary" id="officerModalSubmitBtn">Confirm Action</button>
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block officer_scripts %}
+<script type="module" src="/assets/js/pages/officer_review_detail.js"></script>
 {% endblock %}

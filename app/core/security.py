@@ -1,4 +1,5 @@
 import base64
+from datetime import datetime, timezone
 import hashlib
 import hmac
 import time
@@ -34,6 +35,8 @@ def verify_citizen_token(token: str) -> Optional[int]:
         if len(parts) != 3:
             return None
         citizen_id_str, ts_str, sig = parts
+        if citizen_id_str == "officer":
+            return None
         payload = f"{citizen_id_str}:{ts_str}"
         expected_sig = hmac.new(
             settings.CITIZEN_TOKEN_SECRET.encode(),
@@ -54,6 +57,59 @@ def verify_citizen_token(token: str) -> Optional[int]:
             )
 
         return int(citizen_id_str)
+    except HTTPException:
+        raise
+    except Exception:
+        return None
+
+
+def generate_officer_token(name: str) -> tuple[str, str]:
+    """Generate HMAC-signed bearer token for authenticated officers with role claim."""
+    settings = get_settings()
+    ts = int(time.time())
+    payload = f"officer:{name}:{ts}"
+    sig = hmac.new(
+        settings.CITIZEN_TOKEN_SECRET.encode(),
+        payload.encode(),
+        hashlib.sha256,
+    ).hexdigest()
+    raw = f"{payload}:{sig}"
+    token = base64.urlsafe_b64encode(raw.encode()).decode()
+    expires_at = datetime.fromtimestamp(ts + settings.OFFICER_TOKEN_TTL_SECONDS, tz=timezone.utc).isoformat()
+    return token, expires_at
+
+
+def verify_officer_token(token: str) -> Optional[str]:
+    """Verify an officer token, enforcing role claim, HMAC signature, and TTL."""
+    settings = get_settings()
+    try:
+        raw = base64.urlsafe_b64decode(token.encode()).decode()
+        parts = raw.split(":")
+        if len(parts) != 4:
+            return None
+        role, name, ts_str, sig = parts
+        if role != "officer":
+            return None
+        payload = f"officer:{name}:{ts_str}"
+        expected_sig = hmac.new(
+            settings.CITIZEN_TOKEN_SECRET.encode(),
+            payload.encode(),
+            hashlib.sha256,
+        ).hexdigest()
+
+        if not hmac.compare_digest(sig, expected_sig):
+            return None
+
+        # Check token expiration timestamp
+        ts = int(ts_str)
+        now = int(time.time())
+        if now - ts > settings.OFFICER_TOKEN_TTL_SECONDS:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Officer token expired",
+            )
+
+        return name
     except HTTPException:
         raise
     except Exception:
@@ -90,18 +146,31 @@ async def get_current_citizen(
 
 async def require_officer_key(
     x_officer_key: Optional[str] = Header(None, alias="X-Officer-Key"),
+    x_officer_token: Optional[str] = Header(None, alias="X-Officer-Token"),
 ) -> str:
+    """Validate officer authentication via either X-Officer-Token or static X-Officer-Key."""
     settings = get_settings()
-    if not x_officer_key:
+
+    # 1. Check token first if present
+    if x_officer_token is not None:
+        officer_name = verify_officer_token(x_officer_token)
+        if officer_name:
+            return officer_name
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing required X-Officer-Key header",
+            detail="Invalid or expired X-Officer-Token",
         )
 
-    if not hmac.compare_digest(x_officer_key, settings.OFFICER_API_KEY):
+    # 2. Check static key if present
+    if x_officer_key is not None:
+        if hmac.compare_digest(x_officer_key, settings.OFFICER_API_KEY):
+            return "officer-key"
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Forbidden: Invalid officer API key",
         )
 
-    return x_officer_key
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Missing required authentication: provide X-Officer-Token or X-Officer-Key",
+    )

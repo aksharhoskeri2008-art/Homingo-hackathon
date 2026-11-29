@@ -1,92 +1,35 @@
 {% extends "citizen/layout.html" %}
 
-{% block title %}Government Welfare Schemes Discovery{% endblock %}
+{% block title %}Welfare Schemes - JANASEVA AI{% endblock %}
 
 {% block content %}
-<div class="container schemes-container">
+<div class="container schemes-container" data-page="schemes">
     <div class="schemes-header">
-        <h2>Government Welfare &amp; Public Schemes</h2>
-        <p>Browse active state and central government programs. Eligibility is calculated deterministically from your citizen profile.</p>
+        <h2 data-i18n="nav.schemes">Government Welfare &amp; Public Schemes</h2>
+        <p>Browse active state and central government programs. Eligibility is verified deterministically against your vault certificates.</p>
     </div>
 
     <!-- Filter & Search Toolbar -->
-    <div class="schemes-toolbar">
-        <form action="/schemes" method="GET" class="filter-form">
-            <div class="search-box-wrap">
-                <span class="search-icon">🔍</span>
-                <input type="text" name="search" value="{{ search }}" placeholder="Search schemes by name, department, or benefits..." class="search-input">
-            </div>
-
-            <div class="category-tabs">
-                <a href="/schemes?category=ALL" class="cat-pill {% if category == 'ALL' %}active{% endif %}">All Categories</a>
-                <a href="/schemes?category=Welfare" class="cat-pill {% if category == 'Welfare' %}active{% endif %}">Welfare</a>
-                <a href="/schemes?category=Scholarship" class="cat-pill {% if category == 'Scholarship' %}active{% endif %}">Scholarships</a>
-                <a href="/schemes?category=Healthcare" class="cat-pill {% if category == 'Healthcare' %}active{% endif %}">Healthcare</a>
-                <a href="/schemes?category=Business" class="cat-pill {% if category == 'Business' %}active{% endif %}">Commercial &amp; Trade</a>
-            </div>
-
-            <button type="submit" class="btn btn-sm btn-primary">Apply Filter</button>
-        </form>
+    <div class="schemes-toolbar card-box mb-4">
+        <div class="form-group mb-3">
+            <input type="text" id="schemeSearchInput" placeholder="Search schemes by title, keyword, or benefits..." class="form-input">
+        </div>
+        <div class="domain-tabs-group" id="domainTabs">
+            <button type="button" class="cat-pill active" data-domain="">All Schemes</button>
+            <button type="button" class="cat-pill" data-domain="welfare">Welfare &amp; DBT</button>
+            <button type="button" class="cat-pill" data-domain="scholarship">Scholarships</button>
+            <button type="button" class="cat-pill" data-domain="shop">Commercial &amp; Shop</button>
+            <button type="button" class="cat-pill" data-domain="health">Healthcare</button>
+        </div>
     </div>
 
     <!-- Schemes Cards Grid -->
-    <div class="schemes-grid">
-        {% for s in schemes %}
-        <div class="scheme-card {% if s.eval.is_eligible %}eligible-card{% endif %}">
-            <div class="scheme-card-top">
-                <span class="cat-badge">{{ s.category }}</span>
-                {% if user and user.role == 'citizen' %}
-                    {% if s.eval.is_eligible %}
-                    <span class="eligibility-pill pill-eligible">✅ Fully Eligible ({{ s.eval.match_score }}%)</span>
-                    {% elif s.eval.status == 'PROFILE_INCOMPLETE' %}
-                    <a href="/profile" class="eligibility-pill pill-incomplete">⚠️ Complete Profile</a>
-                    {% else %}
-                    <span class="eligibility-pill pill-not-eligible">❌ Not Eligible ({{ s.eval.match_score }}%)</span>
-                    {% endif %}
-                {% endif %}
-            </div>
-
-            <h3 class="scheme-title">{{ s.title }}</h3>
-            {% if s.title_kannada %}
-            <p class="kannada-subtitle">{{ s.title_kannada }}</p>
-            {% endif %}
-
-            <p class="dept-name">🏛️ {{ s.department }}</p>
-            <p class="scheme-desc">{{ s.description }}</p>
-
-            <div class="scheme-benefit-box">
-                <strong>Statutory Benefit:</strong>
-                <p>{{ s.benefits }}</p>
-            </div>
-
-            {% if user and user.role == 'citizen' %}
-            <div class="ai-eligibility-summary">
-                <span class="ai-label">🤖 AI Rule Assessment:</span>
-                <p class="ai-explanation">{{ s.eval.explanation_en }}</p>
-            </div>
-            {% endif %}
-
-            <div class="scheme-card-actions">
-                <a href="/schemes/{{ s.id }}" class="btn btn-outline">Criteria &amp; Guidelines</a>
-                {% if user and user.role == 'citizen' %}
-                    {% if s.eval.is_eligible %}
-                    <a href="/apply/{{ s.id }}" class="btn btn-primary">Apply Digitally &rarr;</a>
-                    {% else %}
-                    <a href="/schemes/{{ s.id }}" class="btn btn-secondary">Check Requirements</a>
-                    {% endif %}
-                {% else %}
-                <a href="/auth/login" class="btn btn-primary">Sign in to Apply &rarr;</a>
-                {% endif %}
-            </div>
-        </div>
-        {% else %}
-        <div class="empty-state">
-            <span class="empty-icon">🔍</span>
-            <h3>No Schemes Found</h3>
-            <p>No schemes matched your search or category filter. Try clearing your search parameters.</p>
-            <a href="/schemes" class="btn btn-outline">Clear Filters</a>
-        </div>
-        {% endfor %}
+    <div id="schemesGrid" class="schemes-catalog-grid">
+        <!-- Loaded dynamically by schemes.js via /api/v1/schemes -->
     </div>
 </div>
+{% endblock %}
+
+{% block citizen_scripts %}
+<script type="module" src="/assets/js/pages/schemes.js"></script>
 {% endblock %}

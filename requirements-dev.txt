@@ -1,6 +1,15 @@
 -r requirements.txt
-Pillow>=10.0.0
-pytest
-pytest-asyncio
-ruff
-httpx
+
+# Test Runner & Async Test Plugins
+pytest==9.2.0
+pytest-asyncio==1.5.0
+
+# Linter & Formatter
+ruff==0.17.6
+
+# Image Generation & Processing for Tests
+pillow==13.0.0
+
+# Audio & Voice Testing Utilities (scripts/try_api.py)
+scipy==1.18.1
+sounddevice==0.5.6

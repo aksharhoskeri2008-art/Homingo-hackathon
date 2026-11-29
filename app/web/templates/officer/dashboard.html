@@ -1,121 +1,131 @@
 {% extends "officer/layout.html" %}
 
-{% block title %}Officer Control Dashboard{% endblock %}
-{% block officer_title %}Desk Overview &bull; {{ officer_profile.department|default('Social Welfare & Public Services') }}{% endblock %}
+{% block title %}Officer Dashboard - JANASEVA AI{% endblock %}
+{% block officer_title %}Desk Overview &bull; Departmental Scrutiny{% endblock %}
 
 {% block content %}
-<div class="officer-dash-container">
+<div class="officer-dash-container" data-page="officer_dashboard">
     <!-- Officer Badge Summary Bar -->
     <div class="officer-stat-banner">
         <div class="officer-meta">
-            <h3>{{ user.full_name }}</h3>
-            <span class="officer-badge-tag">Badge #{{ officer_profile.badge_number|default('KA-OFF-142') }} &bull; Jurisdiction: {{ officer_profile.jurisdiction_district|default('Bangalore Urban') }}</span>
+            <h3>Departmental Verification Desk</h3>
+            <span class="officer-badge-tag">State Public Service Initiative &bull; Bangalore Urban</span>
         </div>
         <div class="banner-quick-actions">
-            <a href="/officer/queue" class="btn btn-primary">Open Verification Queue ({{ stats.pending + stats.under_verification }}) &rarr;</a>
+            <a href="/officer/queue" class="btn btn-primary">Open Review Queue &rarr;</a>
         </div>
     </div>
 
-    <!-- 5 Statutory State KPI Cards -->
-    <div class="kpi-grid">
-        <div class="kpi-card kpi-total">
-            <span class="kpi-icon">📁</span>
-            <div class="kpi-content">
-                <span class="kpi-num">{{ stats.total }}</span>
-                <span class="kpi-label">Total Assigned</span>
+    <!-- Live Performance & Status Metrics (from /api/v1/officer/stats) -->
+    <div class="officer-metrics-grid mt-4">
+        <div class="metric-card">
+            <span class="metric-icon">📑</span>
+            <div class="metric-body">
+                <span class="metric-label">Total Applications</span>
+                <span class="metric-value" id="statTotalApps">-</span>
+                <small class="metric-sub" id="statSubStatuses">Across all domains</small>
             </div>
         </div>
-
-        <div class="kpi-card kpi-pending">
-            <span class="kpi-icon">⏳</span>
-            <div class="kpi-content">
-                <span class="kpi-num">{{ stats.pending }}</span>
-                <span class="kpi-label">New Submissions</span>
+        <div class="metric-card metric-warning">
+            <span class="metric-icon">⏳</span>
+            <div class="metric-body">
+                <span class="metric-label">Pending Officer Scrutiny</span>
+                <span class="metric-value text-warning" id="statOfficerReview">-</span>
+                <small class="metric-sub">Requires manual verification</small>
             </div>
         </div>
-
-        <div class="kpi-card kpi-review">
-            <span class="kpi-icon">🔍</span>
-            <div class="kpi-content">
-                <span class="kpi-num">{{ stats.under_verification }}</span>
-                <span class="kpi-label">Under Verification</span>
+        <div class="metric-card metric-danger">
+            <span class="metric-icon">⚠️</span>
+            <div class="metric-body">
+                <span class="metric-label">Missing Documents</span>
+                <span class="metric-value text-danger" id="statMissingDocs">-</span>
+                <small class="metric-sub">Awaiting citizen action</small>
             </div>
         </div>
-
-        <div class="kpi-card kpi-approved">
-            <span class="kpi-icon">✅</span>
-            <div class="kpi-content">
-                <span class="kpi-num">{{ stats.approved }}</span>
-                <span class="kpi-label">Approved</span>
-            </div>
-        </div>
-
-        <div class="kpi-card kpi-corrections">
-            <span class="kpi-icon">⚠️</span>
-            <div class="kpi-content">
-                <span class="kpi-num">{{ stats.corrections }}</span>
-                <span class="kpi-label">Correction Requested</span>
+        <div class="metric-card metric-success">
+            <span class="metric-icon">✓</span>
+            <div class="metric-body">
+                <span class="metric-label">Decided (Approved / Auto)</span>
+                <span class="metric-value text-success" id="statApproved">-</span>
+                <small class="metric-sub" id="statAutoApprovedSub">-</small>
             </div>
         </div>
     </div>
 
-    <!-- Recent Assigned Applications Table -->
-    <div class="card-box" style="margin-top: 2rem;">
-        <div class="box-header">
-            <h3>Recent Queue Inflow</h3>
-            <a href="/officer/queue" class="view-link">View Full Queue &rarr;</a>
+    <!-- Processing Times & Efficiency (Manual vs Auto shown separately, no invented numbers) -->
+    <div class="officer-sla-grid mt-3">
+        <div class="sla-card">
+            <div class="sla-header">
+                <span class="sla-icon">⚡</span>
+                <strong>Auto-Approval Throughput</strong>
+            </div>
+            <div class="sla-body">
+                <div class="sla-metric-row">
+                    <span>Auto-Approval Rate:</span>
+                    <strong id="statAutoRate" class="text-primary">-</strong>
+                </div>
+                <div class="sla-metric-row">
+                    <span>Auto Processing Time (avg):</span>
+                    <strong id="statAutoProcTime">-</strong>
+                </div>
+            </div>
         </div>
+        <div class="sla-card">
+            <div class="sla-header">
+                <span class="sla-icon">👤</span>
+                <strong>Manual Scrutiny SLA</strong>
+            </div>
+            <div class="sla-body">
+                <div class="sla-metric-row">
+                    <span>Manual Processing Time (avg):</span>
+                    <strong id="statManualProcTime">-</strong>
+                </div>
+                <div class="sla-metric-row">
+                    <span>Healthcare Appointments:</span>
+                    <strong id="statHealthApts">-</strong>
+                </div>
+            </div>
+        </div>
+    </div>
 
-        <div class="table-responsive">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>Tracking #</th>
-                        <th>Applicant Name</th>
-                        <th>Scheme</th>
-                        <th>Category</th>
-                        <th>Lodged Date</th>
-                        <th>AI Pre-Score</th>
-                        <th>Current Status</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for a in recent_applications %}
-                    <tr>
-                        <td><strong>{{ a.tracking_number }}</strong></td>
-                        <td>{{ a.applicant_name }}</td>
-                        <td>{{ a.scheme_title }}</td>
-                        <td><span class="badge-cat-sm">{{ a.scheme_category }}</span></td>
-                        <td>{{ a.submitted_at[:10] }}</td>
-                        <td>
-                            <span class="ai-score-pill {% if a.ai_match_score >= 80 %}score-high{% else %}score-mid{% endif %}">
-                                🤖 {{ a.ai_match_score }}%
-                            </span>
-                        </td>
-                        <td>
-                            {% if a.status == 'APPROVED' %}
-                            <span class="status-pill status-approved">Approved</span>
-                            {% elif a.status == 'REJECTED' %}
-                            <span class="status-pill status-rejected">Rejected</span>
-                            {% elif a.status == 'CORRECTION_REQUESTED' %}
-                            <span class="status-pill status-correction">Correction Req.</span>
-                            {% else %}
-                            <span class="status-pill status-pending">Pending Scrutiny</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            <a href="/officer/review/{{ a.id }}" class="btn-sm btn-primary">Review Dossier &rarr;</a>
-                        </td>
-                    </tr>
-                    {% else %}
-                    <tr>
-                        <td colspan="8" class="text-center text-muted" style="padding: 2rem;">No applications in your queue.</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+    <!-- Quick Navigation Cards -->
+    <div class="kpi-grid mt-4">
+        <a href="/officer/queue" class="kpi-card kpi-pending">
+            <span class="kpi-icon">📥</span>
+            <div class="kpi-content">
+                <span class="kpi-label">Review Queue</span>
+                <small>Prioritized Dossiers</small>
+            </div>
+        </a>
+        <a href="/officer/documents" class="kpi-card kpi-review">
+            <span class="kpi-icon">📑</span>
+            <div class="kpi-content">
+                <span class="kpi-label">Document Vault</span>
+                <small>Pending OCR Verification</small>
+            </div>
+        </a>
+        <a href="/officer/calls" class="kpi-card kpi-approved">
+            <span class="kpi-icon">📞</span>
+            <div class="kpi-content">
+                <span class="kpi-label">Voice Sessions</span>
+                <small>Citizen Calls &amp; Transcripts</small>
+            </div>
+        </a>
+    </div>
+
+    <!-- Recent Queue Items -->
+    <div class="officer-section mt-4">
+        <div class="section-header">
+            <h3>Pending Scrutiny Dossiers</h3>
+            <a href="/officer/queue" class="btn-sm btn-outline">Full Queue &rarr;</a>
+        </div>
+        <div id="officerRecentQueue" class="queue-list mt-3">
+            <!-- Dynamically populated by officer_dashboard.js via /api/v1/officer/queue -->
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block officer_scripts %}
+<script type="module" src="/assets/js/pages/officer_dashboard.js"></script>
 {% endblock %}

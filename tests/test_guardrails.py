@@ -302,6 +302,7 @@ def test_startup_validation_lists_every_missing_item():
         GEMINI_API_KEY="",
         SARVAM_API_KEY="",
         OFFICER_API_KEY="dev-officer-key",  # Default key
+        OFFICER_PASSWORD="valid-officer-password-12345",  # Valid officer password
         CITIZEN_TOKEN_SECRET="gov-ai-citizen-jwt-secret-key-321",  # Default secret
         WEBHOOK_URL="http://insecure-webhook.com",  # Insecure HTTP
         WEBHOOK_SECRET="test-webhook-secret-12345",

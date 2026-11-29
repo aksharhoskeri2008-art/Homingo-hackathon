@@ -10,9 +10,9 @@ settings = get_settings()
 
 @pytest.mark.asyncio
 async def test_frontend_static_serving():
-    """Verify that root / and /static/index.html serve the frontend correctly."""
+    """Verify that /demo-ui and /static/index.html serve the frontend correctly."""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
-        res = await ac.get("/")
+        res = await ac.get("/demo-ui")
         assert res.status_code == 200
         assert "text/html" in res.headers.get("content-type", "")
         assert "GovAI Voice Platform" in res.text

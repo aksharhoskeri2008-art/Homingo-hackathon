@@ -1,0 +1,83 @@
+{% extends "citizen/layout.html" %}
+
+{% block title %}Commercial Trade Licence &amp; Shop Registration - JANASEVA AI{% endblock %}
+
+{% block content %}
+<div class="container shop-registration-container" data-page="shop">
+    <!-- Header -->
+    <div class="shop-header mb-4">
+        <span class="badge-cat">COMMERCIAL &amp; TRADE LICENSING</span>
+        <h2 data-i18n="shop.title">Karnataka Shops &amp; Commercial Establishments Act</h2>
+        <p>Statutory municipal trade licensing and Form A commercial enterprise registration under the Department of Labour, Government of Karnataka.</p>
+    </div>
+
+    <!-- Statutory Officer Review Disclaimer Notice -->
+    <div class="alert-banner alert-warning mb-4 p-3 border-left-4" style="background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 6px;">
+        <div class="d-flex align-items-start gap-2">
+            <span style="font-size: 1.4rem;">⚠️</span>
+            <div>
+                <strong style="color: #92400e;">Mandatory Statutory Verification Notice:</strong>
+                <p class="m-0 text-muted" style="font-size: 0.9rem;" data-i18n="shop.officer_review_notice">
+                    Notice: Self-declared fields (employee headcount and commercial zoning) will be independently audited and verified on-site by a municipal labour officer. Submitting false declarations may lead to licence revocation.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Grid: Scheme Selection & Application Flow -->
+    <div class="shop-layout-grid">
+        <!-- Scheme Selector Cards -->
+        <div class="card-box p-3 mb-4">
+            <h3 class="mb-3" style="font-size: 1.1rem;">1. Select Commercial Category</h3>
+            <div id="shopSchemesList" class="d-flex flex-column gap-3">
+                <!-- Dynamically populated by shop.js via /api/v1/schemes -->
+            </div>
+        </div>
+
+        <!-- Required Documents Status Section -->
+        <div class="card-box p-3 mb-4" id="shopDocsSection">
+            <h3 class="mb-2" style="font-size: 1.1rem;">2. Required Vault Certificates</h3>
+            <p class="text-muted mb-3" style="font-size: 0.88rem;">Certificates cross-referenced with your verified Document Vault.</p>
+            <div id="shopRequiredDocsList" class="d-flex flex-wrap gap-2">
+                <!-- Dynamically populated with status badges -->
+            </div>
+        </div>
+
+        <!-- Dynamic User Inputs Form -->
+        <div class="card-box p-3 mb-4" id="shopInputsSection">
+            <h3 class="mb-2" style="font-size: 1.1rem;">3. Commercial Enterprise Details</h3>
+            <form id="shopInputsForm" class="d-flex flex-column gap-3 mt-3">
+                <div id="dynamicFormFieldsContainer" class="d-flex flex-column gap-3">
+                    <!-- Dynamically generated from scheme.user_inputs -->
+                </div>
+
+                <div class="form-actions mt-2">
+                    <button type="button" id="checkShopEligibilityBtn" class="btn btn-outline" data-i18n="shop.check_btn">
+                        Check Trade Licence Eligibility
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Eligibility Result & Apply Card -->
+        <div class="card-box p-3 mb-4" id="shopEligibilityResultSection" style="display: none;">
+            <h3 class="mb-2" style="font-size: 1.1rem;">4. Eligibility Assessment &amp; Filing</h3>
+            <div id="shopEligibilityCard" class="p-3 rounded mb-3">
+                <!-- Dynamically populated by shop.js from /api/v1/shops/check -->
+            </div>
+            <div id="shopApplyActionContainer" style="display: none;">
+                <button type="button" id="submitShopAppBtn" class="btn btn-primary btn-lg" data-i18n="shop.apply_btn">
+                    Submit Shop Registration &rarr;
+                </button>
+            </div>
+        </div>
+
+        <!-- Final Confirmation Slot -->
+        <div id="shopConfirmationSection" style="display: none;" class="mb-4"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block citizen_scripts %}
+<script type="module" src="/assets/js/pages/shop.js"></script>
+{% endblock %}

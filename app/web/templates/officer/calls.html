@@ -1,0 +1,73 @@
+{% extends "officer/layout.html" %}
+
+{% block title %}Voice Sessions Oversight - JANASEVA AI{% endblock %}
+{% block officer_title %}Citizen Voice Assistance Sessions &amp; Summaries{% endblock %}
+
+{% block content %}
+<div class="officer-calls-container" data-page="officer_calls">
+    <!-- View 1: Calls List View -->
+    <div id="callsListView">
+        <!-- Header & Filter Toolbar -->
+        <div class="card-box p-3 mb-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <div>
+                    <h3 class="m-0" style="font-size: 1.15rem;">Multilingual Voice Support Sessions</h3>
+                    <p class="text-muted m-0 mt-1" style="font-size: 0.88rem;">Audit citizen audio call sessions, speech-to-text turns, and automatic LLM case summaries.</p>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <div class="d-flex align-items-center gap-1">
+                        <label for="callsStatusFilter" style="font-weight: 600; font-size: 0.85rem;">Status:</label>
+                        <select id="callsStatusFilter" class="form-select form-select-sm" style="min-width: 120px;">
+                            <option value="">All</option>
+                            <option value="ACTIVE">Active</option>
+                            <option value="ENDED">Ended</option>
+                        </select>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-1">
+                        <label for="callsCitizenIdInput" style="font-weight: 600; font-size: 0.85rem;">Citizen ID:</label>
+                        <input
+                            type="number"
+                            id="callsCitizenIdInput"
+                            class="form-control form-control-sm"
+                            placeholder="e.g. 1"
+                            style="width: 100px;"
+                        />
+                    </div>
+
+                    <button type="button" id="refreshCallsBtn" class="btn btn-outline btn-sm">🔄 Refresh</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sessions List Container -->
+        <div id="officerCallsList" class="d-flex flex-column gap-3">
+            <!-- Dynamically loaded by officer_calls.js via /api/v1/officer/calls -->
+        </div>
+
+        <!-- Pagination Controls -->
+        <div class="pagination-bar d-flex justify-content-between align-items-center mt-3 pt-3 border-top card-box p-3" id="callsPaginationBar">
+            <span class="pagination-info text-muted" id="callsPaginationInfo" style="font-size: 0.88rem;">Showing 0 of 0</span>
+            <div class="pagination-buttons d-flex gap-2">
+                <button type="button" class="btn btn-outline btn-sm" id="callsPrevBtn" disabled>&larr; Previous</button>
+                <button type="button" class="btn btn-outline btn-sm" id="callsNextBtn" disabled>Next &rarr;</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- View 2: Call Detail & Full Masked Transcript View -->
+    <div id="callDetailView" style="display: none;">
+        <div class="mb-3">
+            <button type="button" class="btn btn-outline btn-sm" id="backToCallsListBtn">&larr; Back to Voice Sessions</button>
+        </div>
+
+        <div id="callDetailContent">
+            <!-- Dynamically loaded by officer_calls.js via /api/v1/officer/calls/{call_id} -->
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block officer_scripts %}
+<script type="module" src="/assets/js/pages/officer_calls.js"></script>
+{% endblock %}

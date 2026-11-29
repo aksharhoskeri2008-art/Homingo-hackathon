@@ -41,11 +41,38 @@ GovAI enforces role-based access control partitioned into two principal security
 
 ### Officer Authentication
 
-Administrative and officer verification endpoints under `/api/v1/officer/*` and `/api/v1/demo/reset` require the static header:
+Administrative and officer verification endpoints under `/api/v1/officer/*` and `/api/v1/demo/reset` accept either a session bearer token or a static key header:
+
+1. **Officer Session Token** (preferred for Web UI / interactive login):
 ```http
-X-Officer-Key: secret-officer-key-123
+X-Officer-Token: <signed_officer_hmac_token>
 ```
-If missing or invalid, the API returns `401 Unauthorized` or `403 Forbidden`.
+Issued by `POST /api/v1/officer/login` with `{ "name": "...", "password": "..." }`. Tokens are signed HMAC credentials containing role claim `"officer"`, officer identity, and timestamp with configurable TTL (`OFFICER_TOKEN_TTL_SECONDS`).
+
+2. **Static Officer Key** (for programmatic integrations and backend services):
+```http
+X-Officer-Key: dev-officer-key
+```
+
+If missing, invalid, expired, or if a citizen token is presented, the API returns `401 Unauthorized` or `403 Forbidden`. Rate limiting and lockout protection apply uniformly.
+
+#### `POST /api/v1/officer/login`
+- **Request Body**:
+```json
+{
+  "name": "Officer K. Raman",
+  "password": "dev-officer-password"
+}
+```
+- **Response** (`200 OK`):
+```json
+{
+  "token": "b2ZmaWNlcjpPZmZpY2VyIEsuIFJhbWFuOjE3NjQzOTAwMDA6c2lnbmF0dXJl",
+  "expires_at": "2026-11-28T13:00:00Z",
+  "officer": "Officer K. Raman"
+}
+```
+- **Errors**: `400` / `422` (validation), `401` (invalid credentials), `429` (too many failed attempts lockout).
 
 ---
 
@@ -706,8 +733,9 @@ Categorization of public healthcare institutions:
 
 ### 6.8 Officer Dashboard
 
-All routes below require `X-Officer-Key: <secret>`:
+All routes below accept either `X-Officer-Token: <token>` (issued by `POST /api/v1/officer/login`) or `X-Officer-Key: <secret>`:
 
+- `POST /api/v1/officer/login`: Authenticate officer with name and password, issuing HMAC `X-Officer-Token`.
 - `GET /api/v1/officer/applications`: List all applications across citizens with pagination.
 - `GET /api/v1/officer/queue`: Get filtered and prioritized officer review queue.
 - `GET /api/v1/officer/applications/{ref_no}`: Get detailed application record and verification audit trail.

@@ -5,6 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_OFFICER_API_KEY: str = "dev-officer-key"
 DEFAULT_CITIZEN_TOKEN_SECRET: str = "gov-ai-citizen-jwt-secret-key-321"
+DEFAULT_OFFICER_PASSWORD: str = "dev-officer-password"
 
 
 class Settings(BaseSettings):
@@ -18,6 +19,8 @@ class Settings(BaseSettings):
     # Security & Access Control
     CITIZEN_TOKEN_SECRET: str = DEFAULT_CITIZEN_TOKEN_SECRET
     TOKEN_TTL_SECONDS: int = 3600
+    OFFICER_PASSWORD: str = DEFAULT_OFFICER_PASSWORD
+    OFFICER_TOKEN_TTL_SECONDS: int = 3600
     ALLOWED_ORIGINS: Union[list[str], str] = [
         "http://localhost:3000",
         "http://localhost:5173",
@@ -26,6 +29,7 @@ class Settings(BaseSettings):
     ]
     WS_ALLOWED_ORIGINS: str = ""
     SERVE_DEMO_UI: bool = True
+    SERVE_WEB_UI: bool = True
     RATE_LIMIT_ENABLED: bool = True
     TRUST_PROXY: bool = False
     ENABLE_DOCS: Optional[bool] = None
@@ -125,6 +129,12 @@ def validate_production_startup(settings: Settings, raise_on_error: bool = True)
 
     if settings.CITIZEN_TOKEN_SECRET == DEFAULT_CITIZEN_TOKEN_SECRET:
         errors.append("CITIZEN_TOKEN_SECRET cannot equal the default secret in production.")
+
+    if settings.OFFICER_PASSWORD == DEFAULT_OFFICER_PASSWORD:
+        errors.append(f"OFFICER_PASSWORD cannot equal the default password '{DEFAULT_OFFICER_PASSWORD}' in production.")
+
+    if len(settings.OFFICER_PASSWORD) < 12:
+        errors.append("OFFICER_PASSWORD must be at least 12 characters in production.")
 
     if settings.WEBHOOK_URL and not settings.WEBHOOK_URL.startswith("https://"):
         errors.append("WEBHOOK_URL must use https:// in production mode.")

@@ -163,19 +163,29 @@ class OfficerApplicationListPage(BaseModel):
 
 
 class OfficerDecisionIn(BaseModel):
-    action: OfficerAction
+    action: Optional[OfficerAction] = None
+    decision: Optional[str] = None
     remarks: Optional[str] = Field(None, max_length=500, description="Officer approval/rejection remarks")
     officer_id: Optional[str] = "officer"
 
+    def model_post_init(self, __context: Any) -> None:
+        if not self.action and self.decision:
+            dec_upper = str(self.decision).upper()
+            if dec_upper in ("APPROVE", "REJECT", "APPROVED", "REJECTED", "MISSING_DOCS", "OFFICER_REVIEW"):
+                self.action = dec_upper  # type: ignore[assignment]
+        if not self.action:
+            self.action = "REJECT"
+
     @property
     def normalized_status(self) -> ApplicationStatus:
-        if self.action in ("APPROVE", "APPROVED"):
+        act = (self.action or (self.decision.upper() if self.decision else "REJECT")).upper()
+        if act in ("APPROVE", "APPROVED"):
             return "APPROVED"
-        elif self.action in ("REJECT", "REJECTED"):
+        elif act in ("REJECT", "REJECTED"):
             return "REJECTED"
-        elif self.action in ("MISSING_DOCS", "REQUEST_DOCS"):
+        elif act in ("MISSING_DOCS", "REQUEST_DOCS"):
             return "MISSING_DOCS"
-        elif self.action in ("OFFICER_REVIEW", "REOPEN"):
+        elif act in ("OFFICER_REVIEW", "REOPEN"):
             return "OFFICER_REVIEW"
         return "REJECTED"
 
@@ -205,3 +215,14 @@ class OfficerStatsOut(BaseModel):
     appointment_counts: dict[str, int] = Field(
         default_factory=lambda: {"total": 0, "BOOKED": 0, "CANCELLED": 0}
     )
+
+
+class OfficerLoginRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100, description="Officer name / identifier", examples=["Officer Raman"])
+    password: str = Field(..., min_length=1, max_length=200, description="Officer password", examples=["securepassword123"])
+
+
+class OfficerLoginResponse(BaseModel):
+    token: str = Field(..., description="HMAC-signed officer bearer token")
+    expires_at: str = Field(..., description="ISO 8601 expiry timestamp")
+    officer: str = Field(..., description="Officer name")

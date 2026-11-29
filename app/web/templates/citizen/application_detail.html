@@ -1,0 +1,15 @@
+{% extends "citizen/layout.html" %}
+
+{% block title %}Application Details &amp; History - JANASEVA AI{% endblock %}
+
+{% block content %}
+<div class="container application-detail-container" data-page="application_detail">
+    <div id="applicationDetailContainer">
+        <!-- Dynamically loaded by application_detail.js via /api/v1/applications/{ref_no} -->
+    </div>
+</div>
+{% endblock %}
+
+{% block citizen_scripts %}
+<script type="module" src="/assets/js/pages/application_detail.js"></script>
+{% endblock %}

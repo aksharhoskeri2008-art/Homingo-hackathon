@@ -2436,18 +2436,36 @@
       "OfficerDecisionIn": {
         "properties": {
           "action": {
-            "enum": [
-              "APPROVE",
-              "REJECT",
-              "APPROVED",
-              "REJECTED",
-              "MISSING_DOCS",
-              "REQUEST_DOCS",
-              "OFFICER_REVIEW",
-              "REOPEN"
+            "anyOf": [
+              {
+                "enum": [
+                  "APPROVE",
+                  "REJECT",
+                  "APPROVED",
+                  "REJECTED",
+                  "MISSING_DOCS",
+                  "REQUEST_DOCS",
+                  "OFFICER_REVIEW",
+                  "REOPEN"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Action",
-            "type": "string"
+            "title": "Action"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
           },
           "officer_id": {
             "anyOf": [
@@ -2475,9 +2493,6 @@
             "title": "Remarks"
           }
         },
-        "required": [
-          "action"
-        ],
         "title": "OfficerDecisionIn",
         "type": "object"
       },
@@ -2693,6 +2708,62 @@
           "status"
         ],
         "title": "OfficerDocumentOut",
+        "type": "object"
+      },
+      "OfficerLoginRequest": {
+        "properties": {
+          "name": {
+            "description": "Officer name / identifier",
+            "examples": [
+              "Officer Raman"
+            ],
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "password": {
+            "description": "Officer password",
+            "examples": [
+              "securepassword123"
+            ],
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "password"
+        ],
+        "title": "OfficerLoginRequest",
+        "type": "object"
+      },
+      "OfficerLoginResponse": {
+        "properties": {
+          "expires_at": {
+            "description": "ISO 8601 expiry timestamp",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "officer": {
+            "description": "Officer name",
+            "title": "Officer",
+            "type": "string"
+          },
+          "token": {
+            "description": "HMAC-signed officer bearer token",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at",
+          "officer"
+        ],
+        "title": "OfficerLoginResponse",
         "type": "object"
       },
       "OfficerQueueItem": {
@@ -5062,6 +5133,22 @@
               ],
               "title": "X-Officer-Key"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Officer-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Officer-Token"
+            }
           }
         ],
         "responses": {
@@ -5313,6 +5400,22 @@
                 }
               ],
               "title": "X-Officer-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Officer-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Officer-Token"
             }
           }
         ],
@@ -6203,6 +6306,22 @@
               ],
               "title": "X-Officer-Key"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Officer-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Officer-Token"
+            }
           }
         ],
         "responses": {
@@ -6291,6 +6410,22 @@
                 }
               ],
               "title": "X-Officer-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Officer-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Officer-Token"
             }
           }
         ],
@@ -6390,6 +6525,22 @@
                 }
               ],
               "title": "X-Officer-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Officer-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Officer-Token"
             }
           }
         ],
@@ -6520,6 +6671,22 @@
                 }
               ],
               "title": "X-Officer-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Officer-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Officer-Token"
             }
           }
         ],
@@ -6723,6 +6890,22 @@
               ],
               "title": "X-Officer-Key"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Officer-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Officer-Token"
+            }
           }
         ],
         "responses": {
@@ -6923,6 +7106,22 @@
               ],
               "title": "X-Officer-Key"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Officer-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Officer-Token"
+            }
           }
         ],
         "responses": {
@@ -7012,6 +7211,22 @@
                 }
               ],
               "title": "X-Officer-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Officer-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Officer-Token"
             }
           }
         ],
@@ -7111,6 +7326,22 @@
                 }
               ],
               "title": "X-Officer-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Officer-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Officer-Token"
             }
           }
         ],
@@ -7252,6 +7483,22 @@
               ],
               "title": "X-Officer-Key"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Officer-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Officer-Token"
+            }
           }
         ],
         "responses": {
@@ -7340,6 +7587,22 @@
                 }
               ],
               "title": "X-Officer-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Officer-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Officer-Token"
             }
           }
         ],
@@ -7440,6 +7703,22 @@
               ],
               "title": "X-Officer-Key"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Officer-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Officer-Token"
+            }
           }
         ],
         "requestBody": {
@@ -7535,6 +7814,79 @@
           }
         },
         "summary": "Record officer verification decision for a document",
+        "tags": [
+          "officer",
+          "officer"
+        ]
+      }
+    },
+    "/api/v1/officer/login": {
+      "post": {
+        "description": "Authenticate government officer using name and password.\n\nNever exposes the static officer key. Returns HMAC bearer token with role claim.",
+        "operationId": "officer_login_api_v1_officer_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfficerLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficerLoginResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request - Invalid parameter, payload structure, or business constraint."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized - Missing, invalid, or expired authentication token or key."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content - Schema validation failed or required user inputs missing."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests - Rate limit exceeded for this endpoint or citizen."
+          }
+        },
+        "summary": "Authenticate officer session using name and password",
         "tags": [
           "officer",
           "officer"
@@ -7640,6 +7992,22 @@
               ],
               "title": "X-Officer-Key"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Officer-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Officer-Token"
+            }
           }
         ],
         "responses": {
@@ -7719,6 +8087,22 @@
                 }
               ],
               "title": "X-Officer-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Officer-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Officer-Token"
             }
           }
         ],

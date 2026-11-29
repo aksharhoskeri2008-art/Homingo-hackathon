@@ -21,10 +21,11 @@ from app.api.v1.demo import router as demo_router
 from app.api.v1.documents import router as documents_router
 from app.api.v1.health import router as health_router
 from app.api.v1.healthcare import router as healthcare_router
-from app.api.v1.officer import router as officer_router
+from app.api.v1.officer import auth_router as officer_auth_router, router as officer_router
 from app.api.v1.schemes import router as schemes_router
 from app.api.v1.voice import router as voice_router
 from app.api.v1.voice_ws import router as voice_ws_router
+from app.web.routes import router as web_router
 from app.core.config import get_settings, validate_production_startup
 from app.core.logging import get_request_id, set_request_id, setup_logging
 import app.db.session as db_session
@@ -164,20 +165,23 @@ async def security_and_limits_middleware(request: Request, call_next: Callable[[
     response.headers["Referrer-Policy"] = "no-referrer"
 
     path = request.url.path
-    if path.startswith("/api/") or path in ("/health", "/health/ready"):
+    resp_content_type = response.headers.get("content-type", "").lower()
+
+    if "text/html" in resp_content_type:
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Cache-Control"] = "no-store"
-    else:
-        response.headers["X-Frame-Options"] = "DENY"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline'; "
+            "script-src 'self'; "
             "style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data:; "
+            "img-src 'self' data: blob:; "
             "connect-src 'self' ws: wss:; "
-            "font-src 'self' data:; "
+            "media-src 'self' blob: data:; "
             "frame-ancestors 'none';"
         )
+    elif path.startswith("/api/") or path in ("/health", "/health/ready"):
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Cache-Control"] = "no-store"
 
     return response
 
@@ -312,6 +316,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(officer_auth_router)
 app.include_router(documents_router)
 app.include_router(schemes_router)
 app.include_router(applications_router)
@@ -323,18 +328,25 @@ app.include_router(calls_router)
 app.include_router(voice_router)
 app.include_router(voice_ws_router)
 app.include_router(demo_router)
+app.include_router(web_router)
 
-# Mount static assets if SERVE_DEMO_UI is True
+# Mount web static assets if SERVE_WEB_UI is True
+WEB_STATIC_DIR = Path(__file__).resolve().parent / "web" / "static"
+if settings.SERVE_WEB_UI:
+    WEB_STATIC_DIR.mkdir(parents=True, exist_ok=True)
+    app.mount("/assets", StaticFiles(directory=str(WEB_STATIC_DIR)), name="assets")
+
+# Mount legacy demo UI static assets if SERVE_DEMO_UI is True
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 if settings.SERVE_DEMO_UI:
     STATIC_DIR.mkdir(parents=True, exist_ok=True)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR), html=True), name="static")
 
 
-@app.get("/", include_in_schema=False)
-async def serve_index() -> Response:
+@app.get("/demo-ui", include_in_schema=False)
+async def serve_demo_ui() -> Response:
     current_settings = get_settings()
-    if not current_settings.SERVE_DEMO_UI:
+    if not current_settings.DEMO_MODE or not current_settings.SERVE_DEMO_UI:
         raise HTTPException(status_code=404, detail="Demo UI is disabled")
     index_file = STATIC_DIR / "index.html"
     if index_file.is_file():

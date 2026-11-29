@@ -1,0 +1,27 @@
+{% extends "citizen/layout.html" %}
+
+{% block title %}Track Applications - JANASEVA AI{% endblock %}
+
+{% block content %}
+<div class="container applications-tracker-container" data-page="applications">
+    <div class="tracker-header mb-4">
+        <h2 data-i18n="nav.applications">Track Submitted Applications</h2>
+        <p class="text-muted">Monitor real-time evaluation status, statutory review stages, and document requests across welfare programs.</p>
+    </div>
+
+    <div id="myApplicationsGrid" class="applications-grid">
+        <!-- Dynamically loaded by applications.js via /api/v1/citizens/{id}/applications -->
+    </div>
+
+    <!-- Pagination controls -->
+    <div id="applicationsPagination" class="pagination-controls mt-4 d-flex justify-content-between align-items-center" style="display: none;">
+        <button type="button" id="prevPageBtn" class="btn btn-outline btn-sm">&larr; Previous</button>
+        <span id="pageInfoText" class="text-muted small"></span>
+        <button type="button" id="nextPageBtn" class="btn btn-outline btn-sm">Next &rarr;</button>
+    </div>
+</div>
+{% endblock %}
+
+{% block citizen_scripts %}
+<script type="module" src="/assets/js/pages/applications.js"></script>
+{% endblock %}

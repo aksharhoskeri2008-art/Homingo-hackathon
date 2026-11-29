@@ -187,7 +187,7 @@ async def get_citizen_vault_endpoint(
     verified_docs = [
         VerifiedDocOut.model_validate(d)
         for d in citizen.documents
-        if d.status == "VERIFIED" and getattr(d, "is_current", True)
+        if (d.status in ("VERIFIED", "NEEDS_REVIEW", "PENDING") and getattr(d, "is_current", True))
     ]
 
     return CitizenVaultOut(

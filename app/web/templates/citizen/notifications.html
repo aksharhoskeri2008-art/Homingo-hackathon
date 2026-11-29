@@ -1,0 +1,28 @@
+{% extends "citizen/layout.html" %}
+
+{% block title %}Notifications &amp; Alerts - JANASEVA AI{% endblock %}
+
+{% block content %}
+<div class="container notifications-container" data-page="notifications">
+    <div class="notifications-header">
+        <h2>Notifications &amp; Alerts</h2>
+        <p>Direct updates on document requests, application status changes, and officer reviews.</p>
+    </div>
+
+    <div class="notifications-actions mt-3" style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+        <div class="filter-tabs" id="notifFilterTabs">
+            <button type="button" class="tab-btn active" data-filter="all">All</button>
+            <button type="button" class="tab-btn" data-filter="unread">Unread Only</button>
+        </div>
+        <div id="notifStatusSummary" class="text-muted" style="font-size: 0.9rem;"></div>
+    </div>
+
+    <div id="notificationsList" class="notifications-feed mt-4">
+        <!-- Dynamically loaded by notifications.js via /api/v1/citizens/{id}/notifications -->
+    </div>
+</div>
+{% endblock %}
+
+{% block citizen_scripts %}
+<script type="module" src="/assets/js/pages/notifications.js"></script>
+{% endblock %}

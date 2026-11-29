@@ -1,223 +1,146 @@
-# GovAI Voice Platform
+# JANASEVA AI (GovAI Voice & Welfare Platform)
 
 > **"Verify Once, Speak to Apply"**  
-> An agentic, deterministic government service platform enabling Indian citizens to verify credentials once into **CitizenVault** and discover, check eligibility, book healthcare appointments, and apply across welfare, scholarship, and commercial shop schemes via natural voice and chat.
+> An agentic, deterministic government service portal enabling citizens to verify credentials once into **CitizenVault** and discover, check eligibility, book healthcare appointments, and apply across welfare, scholarship, and commercial shop schemes via natural voice, chat, and modern web UI.
 
 ---
 
-## Key Features
-
-- **CitizenVault & Fraud Prevention**: Verifies identity and civil credentials (Aadhaar, Income, Domicile, Caste, Marksheets, Shop Leases) once, with SHA-256 duplicate fraud detection, cross-document name consistency validation, and anti-tampering version histories.
-- **Deterministic Zero-Hallucination Rule Engine**: Strict canonical JSON rule evaluation (`welfare_rules.json`, `scholarship_rules.json`, `shop_rules.json`, `health_rules.json`) with structured per-criterion auditing, age calculation, expiration verification, and auto-approval policies.
-- **Welfare, Scholarships & Shop Trade Licences**: Full application lifecycle across state pension, BPL ration cards, housing subsidies, post-matric merit scholarships, first-generation technical education, and municipal commercial shop licensing with self-declared claim verification.
-- **Healthcare Proximity Search & Appointment Booking**: Hourly slot generation in `Asia/Kolkata` timezone across primary dispensaries, CHCs, and clinics; atomic concurrency-safe slot reservations; 2-hour cancellation rules; and automatic `AYUSHMAN_LITE` health coverage evaluation.
-- **Conversational Assist & Real-Time Voice Gateway**: Multi-turn chatbot with Gemini function calling and explicit confirmation gates; low-latency bidirectional streaming WebSocket voice pipeline with barge-in cancellation, VAD turn-taking, and mid-call document upload with push notifications.
-- **Officer Review Dashboard**: Queue filtering, one-line AI summaries, full audit trail inspection, approval/rejection workflows with mandatory remarks, appointment listings, and operational SLA statistics.
-- **Call Auditing, Summaries & Signed Webhooks**: Automatic audit turn logging, PII masking, asynchronous background post-call summary generation, idle session sweeper, and HMAC-SHA256 signed webhook delivery with exponential backoff and SSRF protection.
-- **Production-Grade Guardrails**: In-memory sliding window rate limiting, phone OTP brute-force lockout (5 failed attempts within 10m -> 5m lock), multilingual prompt injection detection (English, Hindi, Kannada), 1 MB JSON payload caps, security headers (`nosniff`, `no-referrer`, `DENY`), and Kubernetes liveness/readiness probes.
-
----
-
-## Quickstart Guide
-
-### 1. Create and Activate Virtual Environment
+## One-Command Quickstart
 
 ```bash
-# Windows
-python -m venv .venv
-.venv\Scripts\activate
-
-# Linux / macOS
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-### 2. Install Dependencies
-
-```bash
-# Install core runtime dependencies:
+# 1. Install dependencies
+# For running the platform:
 pip install -r requirements.txt
 
-# For testing, linting, and development tools (pytest, pytest-asyncio, ruff, httpx, Pillow):
+# For running tests, linters, and development scripts:
 pip install -r requirements-dev.txt
-```
 
-### 3. Configure Environment
-
-```bash
-# Copy example configuration (defaults to offline DEMO_MODE=true and MOCK_VOICE=true)
+# 2. Configure environment (defaults to demo mode)
 cp .env.example .env
-```
 
-### 4. Seed Database & Start Server
-
-```bash
-# Initialize SQLite database schema and seed mock citizen profiles
+# 3. Initialize & seed SQLite database
 python -m app.db.seed
 
-# Launch the FastAPI application server
-uvicorn app.main:app --reload --port 8000
+# 4. Launch unified application server (One App, One Port: 8000)
+python -m uvicorn app.main:app --port 8000
 ```
 
-The platform is accessible at:
-- **Demo Single-Page UI**: `http://localhost:8000/`
-- **Interactive OpenAPI Documentation**: `http://localhost:8000/docs` (active when `ENABLE_DOCS=true` or in demo mode)
-- **API Base URL**: `http://localhost:8000/api/v1`
-- **Voice WebSocket Gateway**: `ws://localhost:8000/api/v1/voice/ws`
+Open **`http://localhost:8000/`** in your browser.
 
-### 5. Run Isolated Test Suite
+---
 
+## Web Portal Page Map
+
+The web application runs on a unified FastAPI + Jinja2 modern frontend architecture mounted under a single port. All dynamic pages consume same-origin `/api/v1` endpoints with zero inline scripts, enforcing strict Content Security Policy (CSP).
+
+### Citizen Portal
+| Route | Description | Associated Module |
+| :--- | :--- | :--- |
+| **`/`** | Public home portal, service overview, helpline banner, and language selector | `pages/home.js` |
+| **`/login`** | Citizen OTP sign-in with fast demo persona shortcuts | `pages/login.js` |
+| **`/register`** | New citizen profile registration | `pages/register.js` |
+| **`/dashboard`** | Citizen dashboard, quick stats, active applications & vault status | `pages/dashboard.js` |
+| **`/schemes`** | Welfare schemes catalog with domain filter tabs (Welfare, Scholarships, Shop) | `pages/schemes.js` |
+| **`/schemes/{code}`** | Scheme detail, benefits, required documents, and interactive eligibility evaluation | `pages/scheme_detail.js` |
+| **`/documents`** | **CitizenVault** credential desk: OCR inspection, masked Aadhaar, document upload | `pages/documents.js` |
+| **`/apply/{code}`** | Guided application review step with idempotency protection & submission | `pages/apply.js` |
+| **`/applications`** | Application tracking list with real-time status badges and filter controls | `pages/applications.js` |
+| **`/applications/{ref}`**| Complete application dossier: audit trail, criteria breakdown & certificate status | `pages/application_detail.js` |
+| **`/notifications`** | Citizen notification inbox and unread status updates | `pages/notifications.js` |
+| **`/healthcare`** | Primary health centers proximity search, hourly slots & appointment booking | `pages/healthcare.js` |
+| **`/shop`** | Karnataka Shops & Commercial Establishments Act trade registration | `pages/shop.js` |
+
+### Officer Verification & Governance Portal
+| Route | Description | Associated Module |
+| :--- | :--- | :--- |
+| **`/officer/login`** | Government officer credentials authentication (issues `X-Officer-Token`) | `pages/officer_login.js` |
+| **`/officer`** | Officer control desk: real-time application counters and SLA throughput | `pages/officer_dashboard.js` |
+| **`/officer/queue`** | Prioritized departmental review queue with status, domain, and sort filters | `pages/officer_queue.js` |
+| **`/officer/applications/{ref}`**| Dossier scrutiny: source OCR inspection, manual mark, Approve/Reject/Request Docs | `pages/officer_review_detail.js`|
+| **`/officer/documents`** | Vault document review desk for certificates needing manual officer resolution | `pages/officer_documents.js` |
+| **`/officer/calls`** | Voice call audit sessions, masked transcripts, and automated LLM case summaries | `pages/officer_calls.js` |
+
+---
+
+## Demo Personas
+
+All personas are seeded into the local database by running `python -m app.db.seed`. In demo mode, OTP is fixed to **`123456`**.
+
+| Persona | Phone / Username | Credentials | Profile & Scenario |
+| :--- | :--- | :--- | :--- |
+| **Aarav Gowda** | `9876543210` | OTP `123456` | **Welfare Beneficiary**: BPL household (`₹1,20,000`/yr income, 18-yr Karnataka resident). Instant `AUTO_APPROVED` for food security and housing subsidy. |
+| **Sunita Sharma** | `9876543211` | OTP `123456` | **Scholarship Applicant**: PUC Science graduate (88.5% marksheet). Missing income certificate; guided upload flow routing to `MISSING_DOCS`. |
+| **Rajesh Kumar** | `9876543214` | OTP `123456` | **Senior Citizen / Borderline**: Income `₹2,50,000` > `₹1,50,000` BPL ceiling. Routes to `OFFICER_REVIEW` for departmental manual scrutiny. |
+| **Kavitha Murugan**| `9876543212` | OTP `123456` | **Small Business Owner**: Commercial shop lease in JP Nagar. Guided input flow for Shops Act license with statutory officer audit warning. |
+| **David Fernandes**| `9876543213` | OTP `123456` | **Healthcare Patient**: Resident in Bangalore (560001). Proximity search for Primary Health Centers and consultation booking. |
+| **Officer K. Raman**| `Officer K. Raman` | `dev-officer-password` | **Departmental Verification Officer**: Issues statutory approvals, mandatory rejection remarks, document requests, and reviews voice transcripts. |
+
+---
+
+## Five-Scene Demonstration Script
+
+A step-by-step walkthrough for evaluating the platform is available in [docs/DEMO_SCRIPT.md](file:///d:/UVCE/Hackathon/Homingo%20hackathon/docs/DEMO_SCRIPT.md):
+
+1. **Scene 1: Onboarding & Document Vault** (`/documents`): Login as Aarav Gowda, inspect verified credentials, tamper-evident SHA-256 hashes, and upload test documents.
+2. **Scene 2: Apply & Track Application** (`/schemes`, `/apply/{code}`, `/applications`): Deterministic eligibility check, auto-approval, idempotency protection, and audit tracking.
+3. **Scene 3: Voice Assistance with Barge-In** (`/api/v1/voice/ws`): Bilingual voice conversation, server-side VAD, function calling, and immediate audio silence upon user interruption.
+4. **Scene 4: Healthcare Facility Search & Booking** (`/healthcare`): Proximity facility ordering, appointment slots in `Asia/Kolkata`, and 2-hour cancellation rules.
+5. **Scene 5: Departmental Officer Review** (`/officer`): Administrative queue, OCR source document badges, self-declared scrutiny separation, mandatory remarks on rejection, and 409 conflict handling.
+
+---
+
+## Verification & Automated Testing
+
+> [!NOTE]
+> Install testing dependencies with `pip install -r requirements-dev.txt` before executing the test suites.
+
+### 1. Web Smoke Test (`scripts/smoke_web.py`)
+Validates every HTML route, template asset existence, and executes full API demo flows across all 5 citizen personas and the officer desk:
 ```bash
-# Run 200+ unit and integration tests (zero warnings)
-pytest -q
+# Against running server:
+python scripts/smoke_web.py
+
+# Or directly in-process via ASGI:
+python scripts/smoke_web.py --app
+```
+
+### 2. Assets & i18n Verification (`tests/test_web_assets_i18n.py`)
+Ensures every translation key exists across `en`, `hi`, and `kn` without omissions, and that all `/assets` paths resolve without 404s:
+```bash
+python -m pytest tests/test_web_assets_i18n.py -v
+```
+
+### 3. Officer Pages Test Suite (`tests/test_officer_pages.py`)
+Asserts that all officer routes return 200, contain zero inline `<script>` tags, zero `on*` handlers, and zero exposure of static officer keys:
+```bash
+python -m pytest tests/test_officer_pages.py -v
+```
+
+### 4. Full Pytest Test Suite
+```bash
+# Run all unit, integration, and security tests (270+ tests with zero warnings)
+python -m pytest -q
+```
+
+### 5. OpenAPI Specification Export
+```bash
+python -m scripts.export_openapi
 ```
 
 ---
 
-## What is Mocked in Demo Mode?
-
-When running with `DEMO_MODE=true` and `MOCK_VOICE=true` (the default configuration):
-
-1. **Authentication**: Fixed OTP `123456` authenticates any seeded demo phone number (`9876543210` - Aarav Gowda, `9876543214` - Rajesh Kumar, `9876543211` - Sunita Sharma, `9876543212` - Kavitha Murugan).
-2. **Document OCR & Extraction**: Document uploads return deterministic canonical fields from `app/db/demo_documents.json` matching the authenticated citizen. Filename hints (e.g. `income_95000.png`, `marksheet_72.png`) dynamically override values for testing.
-3. **Voice STT & TTS**: Generates deterministic 16-bit PCM WAV audio offline without making outbound external API calls. Mock STT recognizes citizen intent or rotates through scripted multi-turn utterances.
-4. **Conversational Assist**: When `GEMINI_API_KEY` is unset or `DEMO_MODE=true`, the assistant uses deterministic rule-engine routing and localized scripted fallback templates.
-
-To activate live external providers, set `DEMO_MODE=false`, `MOCK_VOICE=false`, provide valid `GEMINI_API_KEY` and `SARVAM_API_KEY`, and supply custom production secrets.
-
----
-
-## Environment Variables
+## Environment Configuration
 
 | Variable | Default Value | Description |
 | :--- | :--- | :--- |
-| `DEMO_MODE` | `true` | When `true`, uses deterministic mock document extraction and assist fallback. |
+| `DEMO_MODE` | `true` | When `true`, uses offline mock document extraction and assist fallbacks. |
 | `MOCK_VOICE` | `true` | When `true`, synthesizes offline PCM WAV audio and uses mock STT transcription. |
-| `SERVE_DEMO_UI` | `true` | Controls whether `/` and `/static` serve the built-in demo single-page UI. |
-| `ENABLE_DOCS` | `null` | Controls `/docs`, `/redoc`, and `/openapi.json` availability (defaults to `DEMO_MODE`). |
+| `SERVE_WEB_UI` | `true` | Enables the Jinja2 Web UI HTML routes and `/assets` static mount. |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./gov_ai.db` | Async SQLAlchemy connection string (WAL mode and foreign keys enforced). |
-| `OFFICER_API_KEY` | `dev-officer-key` | Secret key required in the `X-Officer-Key` header for officer routes. |
+| `OFFICER_PASSWORD` | `dev-officer-password` | Secret for officer login via `POST /api/v1/officer/login` (minimum 12 chars in prod). |
+| `OFFICER_TOKEN_TTL_SECONDS` | `3600` | TTL in seconds for HMAC-signed `X-Officer-Token` credentials issued at login. |
 | `CITIZEN_TOKEN_SECRET` | `gov-ai-citizen-jwt-secret-key-321` | HMAC secret for issuing and verifying `X-Citizen-Token` session tokens. |
-| `RATE_LIMIT_ENABLED` | `true` | Enables thread-safe sliding window rate limiting and brute-force lockout. |
-| `TRUST_PROXY` | `false` | When `true`, honors first `X-Forwarded-For` address for IP rate limiting. |
-| `ALLOWED_ORIGINS` | `["http://localhost:3000", ...]` | Explicit CORS origins permitted to access the API. |
-| `WS_ALLOWED_ORIGINS` | `""` | Comma-separated WebSocket origins (defaults to `ALLOWED_ORIGINS`). |
-| `GEMINI_API_KEY` | `""` | Google Gemini API key for live document extraction and function-calling assist agent. |
-| `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model name used for vision extraction and assist agent. |
-| `GEMINI_FALLBACK_MODEL` | `""` | Optional secondary Gemini model tried once if primary exhausts transient retries. |
+| `RATE_LIMIT_ENABLED` | `true` | Enables sliding window rate limiting and brute-force lockout. |
+| `ALLOWED_ORIGINS` | `["http://localhost:8000", ...]` | CORS origins permitted to access API endpoints. |
+| `GEMINI_API_KEY` | `""` | Google Gemini API key for live document vision extraction and agent loop. |
 | `SARVAM_API_KEY` | `""` | Sarvam AI API subscription key for Indian speech-to-text and text-to-speech. |
-| `SARVAM_STT_MODEL` | `saaras:v3` | Sarvam speech-to-text model identifier. |
-| `SARVAM_TTS_MODEL` | `bulbul:v4-flash` | Sarvam text-to-speech model identifier. |
-| `SARVAM_TTS_SPEAKER_EN` | `aditi_en_stories` | Sarvam TTS speaker voice for English (`en-IN`). |
-| `SARVAM_TTS_SPEAKER_HI` | `roopa_hi_conversational` | Sarvam TTS speaker voice for Hindi (`hi-IN`). |
-| `SARVAM_TTS_SPEAKER_KN` | `chaitra_kn_conversation` | Sarvam TTS speaker voice for Kannada (`kn-IN`). |
-| `SARVAM_TTS_SPEAKER_TA` | `gokul_ta_narration` | Sarvam TTS speaker voice for Tamil (`ta-IN`). |
-| `SARVAM_TTS_SPEAKER_TE` | `kavitha_te_conversation` | Sarvam TTS speaker voice for Telugu (`te-IN`). |
-| `CALL_IDLE_MINUTES` | `30` | Minutes of inactivity before a call session is transitioned to ENDED. |
-| `SWEEPER_INTERVAL_SECONDS` | `60` | Background interval for idle call session sweeping. |
-| `WEBHOOK_URL` | `""` | Destination URL for post-call summary delivery webhooks. |
-| `WEBHOOK_SECRET` | `""` | Secret key used to sign webhook payloads via HMAC-SHA256. |
-
----
-
-## Verification & Testing Tooling
-
-### 1. End-to-End Demo Flow Verifier (`scripts/demo_flow.py`)
-
-Executes the complete demo journey against a running backend server and reports PASS/FAIL per step:
-
-```bash
-# Run against local server (default: http://localhost:8000)
-python scripts/demo_flow.py
-
-# Run against custom host or in live mode (skips mock-only assertions)
-python scripts/demo_flow.py --base-url http://localhost:8000 --live
-```
-
-Validates:
-- Aarav login and fresh scheme application submission via assist.
-- Aarav duplicate scheme request returning conversational duplicate handling.
-- Rajesh officer review, queue inspection, officer approval, duplicate decision 409 rejection, and citizen notification.
-- Sunita missing documents, mid-call document upload over active voice session, recheck, and single submission.
-- Kavitha shop license intake with self-declared field tracking.
-- Healthcare facility proximity search, appointment booking, cancellation, and slot capacity restoration.
-- Bidirectional WebSocket streaming with barge-in interruption and post-call summary completion.
-- Negative checks: spoofed inputs, foreign document IDs, session hijacking prevention, brute-force lockout, and prompt injection interception.
-- Officer statistics consistency.
-
-### 2. Live Model & Speaker Verification (`scripts/check_models.py`)
-
-Verifies live SDK connectivity and speaker voice validity for all supported Indian languages:
-
-```bash
-python scripts/check_models.py
-```
-
-### 3. Live Smoke Integration Tests (`pytest -m live`)
-
-Runs live Gemini document vision extraction, live assist turns, and live Sarvam TTS-to-STT round-trips:
-
-```bash
-pytest -v -m live
-```
-
-### 4. Build Clean Distribution Archive (`scripts/package.ps1`)
-
-Packages the repository into a clean distribution zip archive excluding `.venv`, `.git`, `*.db`, `.env`, and cache folders:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/package.ps1
-```
-
----
-
-## API Endpoints Overview
-
-### Authentication & Citizen Vault
-- `POST /api/v1/auth/login` — Citizen OTP login (returns `X-Citizen-Token`).
-- `POST /api/v1/documents/verify` — Verify and upload documents to CitizenVault.
-- `GET /api/v1/citizens/{id}/vault` — Fetch citizen vaulted documents and verified profile.
-- `POST /api/v1/citizens/{id}/consent` — Record purpose-specific document sharing consent.
-
-### Schemes & Deterministic Eligibility
-- `GET /api/v1/schemes` — List available welfare, scholarship, and shop schemes.
-- `POST /api/v1/welfare/check` — Check eligibility for welfare schemes using vault profile.
-- `POST /api/v1/scholarships/check` — Check eligibility for scholarship schemes.
-- `POST /api/v1/shops/check` — Check eligibility for municipal trade licences (shop domain).
-
-### Healthcare & Appointment Booking
-- `GET /api/v1/healthcare/facilities` — Search facilities by pincode and specialty with next available slots.
-- `GET /api/v1/healthcare/facilities/{id}/slots` — List available slots for a facility by specialty and date.
-- `POST /api/v1/healthcare/appointments` — Book an appointment (concurrency-safe, requires consent, auto-evaluates Ayushman Lite).
-- `GET /api/v1/healthcare/appointments` — List citizen's appointments (paginated, newest first).
-- `GET /api/v1/healthcare/appointments/{ref_no}` — View appointment details by reference number.
-- `POST /api/v1/healthcare/appointments/{ref_no}/cancel` — Cancel appointment (minimum 2h before slot).
-- `GET /api/v1/officer/appointments` — Officer dashboard view of appointments with filters.
-
-### Applications & Officer Portal
-- `POST /api/v1/applications` — Submit application with rule snapshots and audit log.
-- `GET /api/v1/applications/{ref_no}` — Citizen application status tracking.
-- `GET /api/v1/applications/notifications` — Citizen notification inbox for application decisions.
-- `GET /api/v1/officer/queue` — Officer review queue sorted by age with AI summaries.
-- `GET /api/v1/officer/applications/{ref_no}` — Full rule report, documents, and audit logs.
-- `POST /api/v1/officer/applications/{ref_no}/decision` — Approve, reject, or request documents.
-- `GET /api/v1/officer/stats` — Operational dashboard metrics and % auto-approved.
-
-### Conversational & Voice Agents
-- `POST /api/v1/assist` — Multi-turn chatbot with Gemini function calling and confirmation gate.
-- `POST /api/v1/voice/turn` — Audio voice turn (Sarvam STT -> Assist Agent -> Sarvam TTS).
-- `WS /api/v1/voice/ws` — Real-time bidirectional streaming voice WebSocket with barge-in support.
-- `POST /api/v1/voice/sessions/{session_id}/documents` — Mid-call document upload with real-time speech push.
-
-### Call Logs, Summaries & Webhooks
-- `GET /api/v1/calls` — Citizen call history with post-call summaries (paginated).
-- `GET /api/v1/calls/{id}` — Single call details with PII-masked audit turns.
-- `POST /api/v1/calls/{id}/end` — Explicitly end an active call session.
-- `GET /api/v1/officer/calls` — Officer dashboard view of all citizen calls with date and status filters.
-- `GET /api/v1/officer/calls/{id}` — Officer detailed inspection of citizen call transcript and summary.
-
-### Health, Readiness & Production Guardrails
-- `GET /api/v1/health/live` — Liveness probe endpoint returning `{"status": "live"}`.
-- `GET /health/ready` & `GET /api/v1/health/ready` — Readiness probe checking database connectivity (`SELECT 1`), background tasks, and call sweeper.
-- `GET /health` & `GET /api/v1/health` — Basic health check returning `{"status": "ok"}`.
-- `GET /api/v1/health/deps` — Platform dependencies and model configurations (protected by `X-Officer-Key`).

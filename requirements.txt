@@ -1,11 +1,26 @@
-fastapi
-uvicorn[standard]
-sqlalchemy[asyncio]
-greenlet
-aiosqlite
-pydantic-settings
-python-multipart
+# Core Web Framework & Runtime Server
+fastapi==0.162.0
+uvicorn==0.54.0
+starlette==1.10.0
+
+# Database, Async Driver & ORM
+sqlalchemy==2.1.9
+aiosqlite==0.22.1
+greenlet==3.5.6
+
+# Schemas, Data Validation & Settings Management
+pydantic==2.14.2
+pydantic-settings==2.16.3
+
+# Templating, Forms, HTTP Client & WebSockets
+jinja2==3.1.6
+python-multipart==0.0.34
+httpx==0.28.1
+websockets==17.4
+
+# AI Vision Extraction & Multilingual Speech Providers
 google-genai==3.6.1
 sarvamai==0.1.48
-websockets
-tzdata
+
+# Timezone Database (Required on Windows for Asia/Kolkata)
+tzdata==2026.6

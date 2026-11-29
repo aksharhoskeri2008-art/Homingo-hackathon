@@ -1,102 +1,117 @@
 {% extends "citizen/layout.html" %}
 
-{% block title %}Local Healthcare Services &amp; PHC Finder{% endblock %}
+{% block title %}Healthcare Facilities &amp; Appointments - JANASEVA AI{% endblock %}
 
 {% block content %}
-<div class="container healthcare-container">
+<div class="container healthcare-container" data-page="healthcare">
+    <!-- Header Row -->
     <div class="page-title-row">
         <div>
-            <h2>Local Healthcare Services &amp; Hospital Directory</h2>
-            <p>Locate primary health centers, government general hospitals, and facilities empaneled under Ayushman Bharat - Arogya Karnataka.</p>
+            <h2 data-i18n="health.search_title">Local Healthcare Services &amp; Appointments</h2>
+            <p>Locate primary health centers, government hospitals, and clinics. Book outpatient consultation slots with digital instant confirmation.</p>
         </div>
         <div class="emergency-badge">
             <span class="em-icon">🚑</span>
             <div>
-                <strong>Emergency Medical Service</strong>
+                <strong>Emergency Medical Services</strong>
                 <span class="em-phone">Call 108 / 112 (Toll Free)</span>
             </div>
         </div>
     </div>
 
-    <!-- Arogya Karnataka Scheme Callout -->
-    <div class="card-box healthcare-banner">
-        <div class="banner-badge">Cashless Treatment Scheme</div>
-        <h3>Ayushman Bharat - Arogya Karnataka (AB-ArK)</h3>
-        <p>Provides up to ₹5,00,000 per family per annum for eligible secondary and tertiary care in government and empaneled private hospitals across Karnataka.</p>
-        <div class="banner-actions">
-            <a href="/schemes/3" class="btn btn-primary">Check Arogya Karnataka Details &rarr;</a>
-            <a href="/apply/3" class="btn btn-outline">Apply for Digital Health Card</a>
+    <!-- Navigation Tabs -->
+    <div class="filter-tabs mt-4" id="healthcareTabs">
+        <button type="button" class="tab-btn active" id="tabFacilitiesBtn" data-tab="facilities" data-i18n="health.tab_facilities">
+            Facilities &amp; Available Slots
+        </button>
+        <button type="button" class="tab-btn" id="tabAppointmentsBtn" data-tab="appointments" data-i18n="health.tab_appointments">
+            My Appointments <span class="badge badge-sm badge-info" id="myAppointmentsBadge" style="display: none;">0</span>
+        </button>
+    </div>
+
+    <!-- Tab 1: Facilities Search & Booking View -->
+    <div id="facilitiesView" class="tab-content-panel mt-3">
+        <!-- Search Card -->
+        <div class="card-box p-3 mb-4">
+            <form id="facilitySearchForm" class="facility-search-row">
+                <div class="form-group flex-1">
+                    <label for="specialtySelect" data-i18n="health.specialty_label">Medical Specialty</label>
+                    <select id="specialtySelect" class="form-select">
+                        <option value="" data-i18n="health.all_specialties">All Specialties</option>
+                        <option value="general_medicine" data-i18n="health.spec_general">General Medicine</option>
+                        <option value="pediatrics" data-i18n="health.spec_pediatrics">Pediatrics (Child Health)</option>
+                        <option value="gynecology" data-i18n="health.spec_gynecology">Gynecology (Women's Health)</option>
+                        <option value="dental" data-i18n="health.spec_dental">Dental Care</option>
+                        <option value="eye" data-i18n="health.spec_eye">Eye Care (Ophthalmology)</option>
+                    </select>
+                </div>
+                <div class="form-group" style="min-width: 180px;">
+                    <label for="pincodeInput" data-i18n="health.pincode_label">Postal Pincode</label>
+                    <input
+                        type="text"
+                        id="pincodeInput"
+                        class="form-control"
+                        placeholder="e.g. 560001"
+                        maxlength="6"
+                        pattern="\d{6}"
+                    />
+                </div>
+                <div class="form-group" style="align-self: flex-end;">
+                    <button type="submit" id="searchFacilitiesBtn" class="btn btn-primary" data-i18n="health.search_btn">
+                        Search Facilities
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Global Alert Banner for Conflicts or Errors -->
+        <div id="healthcareAlertBanner" style="display: none;" class="mb-3"></div>
+
+        <!-- Facilities List -->
+        <div id="healthcareFacilitiesList" class="phc-grid">
+            <!-- Dynamically loaded by healthcare.js via /api/v1/healthcare/facilities -->
         </div>
     </div>
 
-    <!-- Health Centers Directory Grid -->
-    <div class="section-header">
-        <h3>Primary Health Centers (PHCs) &amp; Public Hospitals in Bangalore Urban</h3>
-        <p>Operational hours: 8:00 AM - 4:00 PM (Emergency 24x7 at General Hospitals)</p>
+    <!-- Tab 2: My Appointments View -->
+    <div id="appointmentsView" class="tab-content-panel mt-3" style="display: none;">
+        <div id="myAppointmentsList" class="appointments-list">
+            <!-- Dynamically loaded by healthcare.js via /api/v1/healthcare/appointments -->
+        </div>
     </div>
 
-    <div class="phc-grid">
-        <div class="phc-card">
-            <div class="phc-type">Primary Health Center (PHC)</div>
-            <h4>Malleshwaram Primary Health Center</h4>
-            <p class="phc-loc">📍 7th Cross, Margosa Road, Malleshwaram, Bangalore - 560003</p>
-            <div class="services-chips">
-                <span class="chip">OPD Consultations</span>
-                <span class="chip">Maternal &amp; Child Health</span>
-                <span class="chip">Free Essential Medicines</span>
-                <span class="chip">Immunization</span>
+    <!-- Booking Confirmation Dialog Modal -->
+    <div class="modal-overlay" id="bookingModalOverlay" style="display: none;">
+        <div class="modal-card" id="bookingModalCard" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <div class="modal-header">
+                <h3 id="modalTitle">Confirm Healthcare Appointment</h3>
+                <button type="button" class="modal-close" id="bookingModalCloseBtn" aria-label="Close dialog">&times;</button>
             </div>
-            <div class="phc-footer">
-                <span>Contact: 080-23348912</span>
-                <span class="status-open">Open Today</span>
-            </div>
-        </div>
+            <div class="modal-body" id="bookingModalBody">
+                <div class="booking-summary-box mb-3">
+                    <p><strong>Facility:</strong> <span id="modalFacilityName">-</span></p>
+                    <p><strong>Specialty:</strong> <span id="modalSpecialty">-</span></p>
+                    <p><strong>Scheduled Slot (IST):</strong> <span id="modalSlotTime" class="text-primary font-bold">-</span></p>
+                </div>
 
-        <div class="phc-card">
-            <div class="phc-type">Primary Health Center (PHC)</div>
-            <h4>Jayanagar 4th Block Urban PHC</h4>
-            <p class="phc-loc">📍 9th Main, Jayanagar 4th Block, Bangalore - 560011</p>
-            <div class="services-chips">
-                <span class="chip">General Medicine</span>
-                <span class="chip">Diabetes &amp; BP Screening</span>
-                <span class="chip">Free Diagnostic Labs</span>
-            </div>
-            <div class="phc-footer">
-                <span>Contact: 080-26631245</span>
-                <span class="status-open">Open Today</span>
-            </div>
-        </div>
+                <div class="consent-reminder p-3 bg-light border rounded mb-3">
+                    <small class="text-muted">
+                        🏛️ <strong>Data Usage &amp; Consent:</strong> By proceeding, you confirm sharing your citizen registration details with the Department of Health for queue management and OPD registration.
+                    </small>
+                </div>
 
-        <div class="phc-card phc-major">
-            <div class="phc-type">Government General Hospital</div>
-            <h4>KC General Hospital (Super Specialty)</h4>
-            <p class="phc-loc">📍 5th Cross, Malleshwaram West, Bangalore - 560003</p>
-            <div class="services-chips">
-                <span class="chip">24x7 Emergency &amp; Trauma</span>
-                <span class="chip">ICU &amp; Surgery</span>
-                <span class="chip">Dialysis Center</span>
-                <span class="chip">AB-ArK Helpdesk</span>
+                <!-- Conflict / Slot Full notice inside modal if applicable -->
+                <div id="modalConflictBox" style="display: none;" class="alert-banner alert-warning mb-3"></div>
             </div>
-            <div class="phc-footer">
-                <span>Helpdesk: 080-23341771</span>
-                <span class="status-open">24x7 Emergency</span>
-            </div>
-        </div>
-
-        <div class="phc-card phc-major">
-            <div class="phc-type">Apex Autonomous Institute</div>
-            <h4>Victoria Hospital &amp; Bowring Hospital Complex</h4>
-            <p class="phc-loc">📍 Fort Road, Near City Market, Bangalore - 560002</p>
-            <div class="services-chips">
-                <span class="chip">Tertiary Super Specialty</span>
-                <span class="chip">Burn Care Unit</span>
-                <span class="chip">Cardiology &amp; Oncology</span>
-            </div>
-            <div class="phc-footer">
-                <span>Helpdesk: 080-26701150</span>
-                <span class="status-open">24x7 Emergency</span>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" id="bookingModalCancelBtn">Dismiss</button>
+                <button type="button" class="btn btn-primary" id="confirmBookingBtn">Confirm Appointment</button>
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block citizen_scripts %}
+<script type="module" src="/assets/js/pages/healthcare.js"></script>
 {% endblock %}

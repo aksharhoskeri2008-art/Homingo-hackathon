@@ -3,7 +3,7 @@
 {% block title %}Citizen Welfare &amp; Public Services Hub{% endblock %}
 
 {% block content %}
-<div class="container">
+<div class="container" data-page="home">
     <!-- Hero Section -->
     <section class="citizen-hero">
         <div class="hero-text-content">
@@ -14,16 +14,13 @@
             </p>
             <div class="hero-cta-group">
                 <a href="/schemes" class="btn btn-primary">Discover Welfare Schemes &rarr;</a>
-                {% if not user %}
-                <a href="/auth/register" class="btn btn-outline">Register as Citizen</a>
-                {% else %}
-                <a href="/dashboard" class="btn btn-outline">Go to My Dashboard</a>
-                {% endif %}
+                <a href="/register" class="btn btn-outline citizen-guest-only">Register as Citizen</a>
+                <a href="/dashboard" class="btn btn-outline citizen-auth-only" style="display: none;">My Dashboard</a>
             </div>
         </div>
         <div class="hero-stats-card">
             <div class="stat-box">
-                <span class="stat-number">{{ schemes_count|default(5) }}+</span>
+                <span class="stat-number">10+</span>
                 <span class="stat-label">Active State Schemes</span>
             </div>
             <div class="stat-box">
@@ -41,7 +38,7 @@
         </div>
     </section>
 
-    <!-- 6 Core Domains Grid -->
+    <!-- Core Domains Grid -->
     <section class="section-domains">
         <div class="section-header">
             <h2>Public Service Domains</h2>
@@ -52,74 +49,64 @@
             <div class="domain-tile">
                 <div class="tile-icon">🌾</div>
                 <h3>Welfare Scheme Access</h3>
-                <p>Direct Benefit Transfer (DBT), financial aid for women (Gruha Lakshmi), and graduate unemployment allowances (Yuva Nidhi).</p>
-                <a href="/schemes" class="tile-link">Explore Schemes &rarr;</a>
+                <p>Direct Benefit Transfer (DBT), financial aid for women, and graduate unemployment allowances.</p>
+                <a href="/schemes?domain=welfare" class="tile-link">Explore Schemes &rarr;</a>
             </div>
 
             <div class="domain-tile">
                 <div class="tile-icon">🏥</div>
                 <h3>Local Healthcare Services</h3>
-                <p>Find nearby Primary Health Centers (PHCs), cashless hospital treatment empaneled under Ayushman Bharat - Arogya Karnataka.</p>
+                <p>Find nearby Primary Health Centers (PHCs) and government empaneled clinics.</p>
                 <a href="/healthcare" class="tile-link">Find Healthcare &rarr;</a>
             </div>
 
             <div class="domain-tile">
                 <div class="tile-icon">🎓</div>
                 <h3>Student Scholarship Support</h3>
-                <p>Post-matric tuition fee grants, merit assistance, and hostel stipends for SC, ST, OBC, and minority scholars.</p>
-                <a href="/scholarships" class="tile-link">View Scholarships &rarr;</a>
+                <p>Post-matric tuition fee grants, merit assistance, and educational stipends.</p>
+                <a href="/schemes?domain=scholarship" class="tile-link">View Scholarships &rarr;</a>
             </div>
 
             <div class="domain-tile">
                 <div class="tile-icon">🏪</div>
                 <h3>Shop Registration</h3>
-                <p>Statutory Form A registration certificate under the Karnataka Shops &amp; Commercial Establishments Act for retail and businesses.</p>
-                <a href="/shop-registration" class="tile-link">Register Enterprise &rarr;</a>
+                <p>Statutory registration certificate under the Karnataka Shops &amp; Commercial Establishments Act.</p>
+                <a href="/shop" class="tile-link">Register Enterprise &rarr;</a>
             </div>
 
             <div class="domain-tile">
                 <div class="tile-icon">📑</div>
-                <h3>Document Verification</h3>
-                <p>Pre-submission automated OCR extraction and cross-referencing for Aadhaar, Income &amp; Caste Certificates (RD number), and marksheets.</p>
-                <a href="/schemes" class="tile-link">Check Pre-requisites &rarr;</a>
+                <h3>Document Vault</h3>
+                <p>Automated OCR extraction and pre-verified storage for Aadhaar, Income, and Caste certificates.</p>
+                <a href="/documents" class="tile-link">Access Vault &rarr;</a>
             </div>
 
             <div class="domain-tile tile-officer">
                 <div class="tile-icon">🛡️</div>
-                <h3>Officer &amp; Administration</h3>
-                <p>Dedicated back-office portal for verification officers and district administrators to review dossiers and record statutory decisions.</p>
-                <a href="/auth/officer-login" class="tile-link">Officer Login &rarr;</a>
+                <h3>Officer Desk</h3>
+                <p>Dedicated back-office portal for verification officers to review dossiers and record decisions.</p>
+                <a href="/officer/login" class="tile-link">Officer Login &rarr;</a>
             </div>
         </div>
     </section>
 
-    <!-- Featured Schemes Preview -->
+    <!-- Popular Schemes Section -->
     <section class="section-featured">
         <div class="section-header">
             <h2>Popular Welfare Programs</h2>
             <p>Immediate digital application available with step-by-step guidance</p>
         </div>
 
-        <div class="schemes-preview-grid">
-            {% for s in schemes %}
-            <div class="scheme-preview-card">
-                <span class="badge-cat">{{ s.category }}</span>
-                <h3>{{ s.title }}</h3>
-                <p class="dept-text">🏛️ {{ s.department }}</p>
-                <p class="desc-text">{{ s.description[:130] }}...</p>
-                <div class="benefits-highlight">
-                    <strong>Benefit:</strong> {{ s.benefits[:70] }}
-                </div>
-                <div class="card-action-bar">
-                    <a href="/schemes/{{ s.id }}" class="btn-sm btn-outline">View Details</a>
-                    <a href="/apply/{{ s.id }}" class="btn-sm btn-primary">Apply Now</a>
-                </div>
-            </div>
-            {% endfor %}
+        <div id="featuredSchemesList" class="schemes-preview-grid">
+            <!-- Loaded dynamically by home.js via /api/v1/schemes -->
         </div>
         <div class="view-all-center">
             <a href="/schemes" class="btn btn-outline">View All Schemes &rarr;</a>
         </div>
     </section>
 </div>
+{% endblock %}
+
+{% block citizen_scripts %}
+<script type="module" src="/assets/js/pages/home.js"></script>
 {% endblock %}

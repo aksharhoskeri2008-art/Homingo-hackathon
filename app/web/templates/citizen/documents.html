@@ -1,0 +1,54 @@
+{% extends "citizen/layout.html" %}
+
+{% block title %}My Documents - JANASEVA AI{% endblock %}
+
+{% block content %}
+<div class="container documents-vault-container" data-page="documents">
+    <div class="vault-header mb-4">
+        <h2>My Documents &bull; Citizen Digital Vault</h2>
+        <p class="text-muted">Manage your authenticated official certificates (Aadhaar, Income, Caste, Domicile, Marksheet, Lease). Your documents are extracted via OCR and cross-referenced to enable zero-paper scheme applications.</p>
+    </div>
+
+    <!-- Quick Upload Modal / Card -->
+    <div class="card-box upload-card mb-4">
+        <h3 class="mb-2">Upload or Update Certificate</h3>
+        <p class="text-muted small mb-3">Accepted formats: PDF, PNG, JPG (maximum 5 MB per document). Data is encrypted and extracted locally.</p>
+
+        <form id="vaultUploadForm" class="upload-form" novalidate>
+            <div class="form-row">
+                <div class="form-group mb-3">
+                    <label for="vaultDocTypeSelect">Certificate Type *</label>
+                    <select id="vaultDocTypeSelect" name="doc_type" class="form-input" required>
+                        <option value="aadhaar">Aadhaar Card (Proof of Identity &amp; Residence)</option>
+                        <option value="income">Revenue Department Income Certificate</option>
+                        <option value="caste">Caste / Community Verification Certificate</option>
+                        <option value="domicile">Domicile / Karnataka Residency Certificate</option>
+                        <option value="marksheet">Academic Marksheet / Degree Transcript</option>
+                        <option value="shop_lease">Commercial Property Lease Agreement</option>
+                    </select>
+                </div>
+
+                <div class="form-group mb-3">
+                    <label for="vaultFileInput">Select File (PDF, PNG, JPEG &bull; Max 5 MB) *</label>
+                    <input type="file" id="vaultFileInput" name="file" accept=".pdf,.png,.jpg,.jpeg" class="form-input" required>
+                    <div id="fileClientError" class="field-error text-danger small mt-1"></div>
+                </div>
+            </div>
+
+            <button type="submit" id="vaultUploadBtn" class="btn btn-primary" data-i18n="action.upload">Upload &amp; Verify Document &rarr;</button>
+        </form>
+    </div>
+
+    <!-- All Canonical Documents Status Grid -->
+    <div class="vault-list-section">
+        <h3 class="mb-3">Vault Certificates Overview</h3>
+        <div id="citizenVaultDocList" class="vault-docs-grid">
+            <!-- Dynamically populated by documents.js via /api/v1/citizens/{id}/vault -->
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block citizen_scripts %}
+<script type="module" src="/assets/js/pages/documents.js"></script>
+{% endblock %}

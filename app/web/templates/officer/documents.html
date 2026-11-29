@@ -1,0 +1,71 @@
+{% extends "officer/layout.html" %}
+
+{% block title %}Officer Document Verification - JANASEVA AI{% endblock %}
+{% block officer_title %}Document Vault Verification Desk{% endblock %}
+
+{% block content %}
+<div class="officer-docs-container" data-page="officer_documents">
+    <!-- Header Card with Filter Toolbar -->
+    <div class="card-box p-3 mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h3 class="m-0" style="font-size: 1.15rem;">Pending Document Scrutiny</h3>
+                <p class="text-muted m-0 mt-1" style="font-size: 0.88rem;">Review OCR extracted certificates requiring human verification or resolution of confidence flags.</p>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <label for="docStatusFilter" style="font-weight: 600; font-size: 0.85rem;">Status:</label>
+                <select id="docStatusFilter" class="form-select form-select-sm" style="min-width: 160px;">
+                    <option value="NEEDS_REVIEW" selected>Needs Review</option>
+                    <option value="PENDING">Pending Verification</option>
+                    <option value="VERIFIED">Verified</option>
+                    <option value="REJECTED">Rejected</option>
+                    <option value="">All Documents</option>
+                </select>
+                <button type="button" id="refreshDocsBtn" class="btn btn-outline btn-sm">🔄 Refresh</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Documents Grid -->
+    <div id="officerDocsList" class="officer-docs-grid d-flex flex-column gap-3">
+        <!-- Dynamically loaded by officer_documents.js via /api/v1/officer/documents -->
+    </div>
+
+    <!-- Document Decision Modal (Approve / Reject with Remarks) -->
+    <div class="modal-overlay" id="docDecisionModalOverlay" style="display: none;">
+        <div class="modal-card" id="docDecisionModalCard" role="dialog" aria-modal="true" aria-labelledby="docModalTitle">
+            <div class="modal-header">
+                <h3 id="docModalTitle">Document Decision</h3>
+                <button type="button" class="modal-close" id="docModalCloseBtn" aria-label="Close dialog">&times;</button>
+            </div>
+            <div class="modal-body" id="docModalBody">
+                <p id="docModalPrompt" class="mb-3"></p>
+
+                <div class="form-group mb-3">
+                    <label for="docDecisionRemarks" id="docDecisionRemarksLabel" style="font-weight: 600; font-size: 0.9rem;">
+                        Officer Remarks: <span class="text-danger" id="docRemarksRequiredTag">*</span>
+                    </label>
+                    <textarea
+                        id="docDecisionRemarks"
+                        class="form-control mt-1"
+                        rows="3"
+                        placeholder="Enter reason or verification remarks..."
+                        maxlength="500"
+                    ></textarea>
+                    <small class="text-muted" id="docRemarksHelp">Remarks are mandatory when rejecting a certificate.</small>
+                </div>
+
+                <div id="docModalError" class="alert-banner alert-danger mt-2 p-2" style="display: none; font-size: 0.85rem;"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" id="docModalCancelBtn">Cancel</button>
+                <button type="button" class="btn btn-primary" id="docModalSubmitBtn">Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block officer_scripts %}
+<script type="module" src="/assets/js/pages/officer_documents.js"></script>
+{% endblock %}

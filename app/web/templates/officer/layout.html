@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="/static/css/officer.css">
+<link rel="stylesheet" href="/assets/css/officer.css">
 {% block officer_head %}{% endblock %}
 {% endblock %}
 
@@ -22,33 +22,43 @@
         <div class="officer-profile-card">
             <div class="avatar-circle">VO</div>
             <div class="profile-info">
-                <strong>Officer K. Raman</strong>
-                <span>Ward 142 &bull; Central Zone</span>
+                <strong id="sidebarOfficerName">Officer</strong>
+                <span id="sidebarOfficerRole">Review Desk</span>
             </div>
         </div>
 
         <nav class="sidebar-nav">
             <div class="nav-section-title">Workflow</div>
-            <a href="/officer/dashboard" class="sidebar-item {% if active_page == 'officer_dashboard' %}active{% endif %}">
-                <span class="icon">📊</span> Dashboard Overview
+            <a href="/officer" class="sidebar-item" data-officer-nav="dashboard">
+                <span class="icon">📊</span> Overview
             </a>
-            <a href="/officer/queue" class="sidebar-item {% if active_page == 'officer_queue' %}active{% endif %}">
-                <span class="icon">📥</span> Application Queue
-                <span class="queue-badge" id="sidebarQueueCount">12</span>
+            <a href="/officer/queue" class="sidebar-item" data-officer-nav="queue">
+                <span class="icon">📥</span> Review Queue
+            </a>
+            <a href="/officer/documents" class="sidebar-item" data-officer-nav="documents">
+                <span class="icon">📑</span> Document Vault
+            </a>
+            <a href="/officer/calls" class="sidebar-item" data-officer-nav="calls">
+                <span class="icon">📞</span> Voice Assistance Calls
             </a>
             
             <div class="nav-section-title">Portals</div>
             <a href="/" class="sidebar-item switch-citizen">
-                <span class="icon">🌐</span> View Citizen Portal
+                <span class="icon">🌐</span> Citizen Portal &rarr;
             </a>
             <a href="/health" class="sidebar-item" target="_blank">
                 <span class="icon">🩺</span> API Health Status
             </a>
+            <button type="button" class="sidebar-item officer-logout-item" id="officerLogoutBtn">
+                <span class="icon">🚪</span> Sign Out
+            </button>
         </nav>
 
+        {% if demo_mode %}
         <div class="sidebar-footer">
-            <span class="env-tag">DEMO / HACKATHON STAGING</span>
+            <span class="env-tag">DEMO MODE ACTIVE</span>
         </div>
+        {% endif %}
     </aside>
 
     <!-- Officer Main Content Area -->
@@ -60,8 +70,9 @@
             </div>
             <div class="topbar-right">
                 <span class="live-status-pill">
-                    <span class="status-dot"></span> Live Queue Active
+                    <span class="status-dot"></span> Live Desk Active
                 </span>
+                <span class="officer-badge-name" id="topbarOfficerName">Officer</span>
                 <a href="/" class="btn-sm btn-outline">Citizen View</a>
             </div>
         </header>
@@ -74,7 +85,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/doc_verification.js"></script>
-<script src="/static/js/officer.js"></script>
+<script type="module" src="/assets/js/officer.js"></script>
 {% block officer_scripts %}{% endblock %}
 {% endblock %}

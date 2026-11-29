@@ -1,166 +1,71 @@
 {% extends "citizen/layout.html" %}
 
-{% block title %}Citizen Dashboard{% endblock %}
+{% block title %}Citizen Dashboard - JANASEVA AI{% endblock %}
 
 {% block content %}
-<div class="container dashboard-container">
+<div class="container dashboard-container" data-page="dashboard">
     <!-- Welcome Header Banner -->
     <div class="dashboard-banner">
         <div class="banner-info">
-            <h2>Welcome, {{ user.full_name }}</h2>
+            <h2>Welcome, <span id="citizenGreetingName">Citizen</span></h2>
             <p class="banner-sub">
-                Citizen Account: <strong>@{{ user.username }}</strong> &bull; Mobile: {{ user.phone|default('Not provided') }}
+                Karnataka Unified Citizen Welfare &amp; Statutory Public Services
             </p>
-            {% if not profile or not profile.district %}
-            <div class="profile-alert">
-                ⚠️ Your profile is incomplete. <a href="/profile">Complete your profile details</a> for 100% accurate scheme matching.
-            </div>
-            {% endif %}
         </div>
         <div class="banner-actions">
-            <a href="/schemes" class="btn btn-primary">+ Discover &amp; Apply Schemes</a>
-            <a href="/profile" class="btn btn-outline">Edit Profile</a>
+            <a href="/schemes" class="btn btn-primary">+ Discover Schemes</a>
+            <a href="/documents" class="btn btn-outline">Document Vault</a>
         </div>
     </div>
 
-    <!-- Application KPI Statistics -->
+    <!-- Alert banner for missing documents / urgent actions -->
+    <div id="dashboardAlertBanner" style="display: none;" class="mb-4"></div>
+
+    <!-- Quick Navigation & Real Metric Cards -->
     <div class="stats-grid">
-        <div class="stat-card">
-            <span class="stat-icon">📄</span>
+        <a href="/schemes" class="stat-card">
+            <span class="stat-icon">🌾</span>
             <div class="stat-body">
-                <span class="stat-num">{{ stats.total }}</span>
+                <span class="stat-num" id="statSchemesCount">-</span>
+                <span class="stat-name">Available Schemes</span>
+            </div>
+        </a>
+        <a href="/documents" class="stat-card">
+            <span class="stat-icon">📑</span>
+            <div class="stat-body">
+                <span class="stat-num" id="statDocsCount">-</span>
+                <span class="stat-name">Verified Documents</span>
+            </div>
+        </a>
+        <a href="/applications" class="stat-card">
+            <span class="stat-icon">📋</span>
+            <div class="stat-body">
+                <span class="stat-num" id="statAppsCount">-</span>
                 <span class="stat-name">Total Applications</span>
             </div>
-        </div>
-        <div class="stat-card stat-pending">
-            <span class="stat-icon">⏳</span>
+        </a>
+        <a href="/notifications" class="stat-card">
+            <span class="stat-icon">🔔</span>
             <div class="stat-body">
-                <span class="stat-num">{{ stats.pending }}</span>
-                <span class="stat-name">Under Review</span>
+                <span class="stat-num" id="statNotifsCount">-</span>
+                <span class="stat-name">Unread Alerts</span>
             </div>
-        </div>
-        <div class="stat-card stat-approved">
-            <span class="stat-icon">✅</span>
-            <div class="stat-body">
-                <span class="stat-num">{{ stats.approved }}</span>
-                <span class="stat-name">Approved</span>
-            </div>
-        </div>
-        <div class="stat-card stat-corrections">
-            <span class="stat-icon">⚠️</span>
-            <div class="stat-body">
-                <span class="stat-num">{{ stats.corrections }}</span>
-                <span class="stat-name">Action Required</span>
-            </div>
-        </div>
+        </a>
     </div>
 
-    <div class="dashboard-split-grid">
-        <!-- Main: Recent Applications -->
-        <div class="dashboard-main-col">
-            <div class="card-box">
-                <div class="box-header">
-                    <h3>My Applications Tracking</h3>
-                    <a href="/my-applications" class="view-link">View All &rarr;</a>
-                </div>
-
-                {% if applications %}
-                <div class="table-responsive">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Tracking #</th>
-                                <th>Scheme Name</th>
-                                <th>Category</th>
-                                <th>Submission Date</th>
-                                <th>Status</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for a in applications %}
-                            <tr>
-                                <td><strong>{{ a.tracking_number }}</strong></td>
-                                <td>{{ a.scheme_title }}</td>
-                                <td><span class="badge-cat-sm">{{ a.scheme_category }}</span></td>
-                                <td>{{ a.submitted_at[:10] }}</td>
-                                <td>
-                                    {% if a.status == 'APPROVED' %}
-                                    <span class="status-pill status-approved">Approved</span>
-                                    {% elif a.status == 'REJECTED' %}
-                                    <span class="status-pill status-rejected">Rejected</span>
-                                    {% elif a.status == 'CORRECTION_REQUESTED' %}
-                                    <span class="status-pill status-correction">Correction Required</span>
-                                    {% else %}
-                                    <span class="status-pill status-pending">Under Verification</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    <a href="/my-applications/{{ a.id }}" class="btn-sm btn-outline">Track &rarr;</a>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% else %}
-                <div class="empty-state">
-                    <span class="empty-icon">📭</span>
-                    <h4>No Applications Lodged Yet</h4>
-                    <p>Discover welfare schemes tailored to your profile and apply digitally.</p>
-                    <a href="/schemes" class="btn btn-primary">Find Eligible Schemes</a>
-                </div>
-                {% endif %}
-            </div>
+    <!-- Recent Applications Section -->
+    <div class="dashboard-section mt-4">
+        <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h3>Recent Applications</h3>
+            <a href="/applications" class="btn-sm btn-outline">View All &rarr;</a>
         </div>
-
-        <!-- Sidebar: Notifications & Profile Summary -->
-        <div class="dashboard-side-col">
-            <!-- Notifications Card -->
-            <div class="card-box">
-                <div class="box-header">
-                    <h3>Notifications</h3>
-                    <span class="count-pill">{{ notifications|length }}</span>
-                </div>
-                <div class="notifications-list">
-                    {% for n in notifications %}
-                    <div class="notif-item {% if not n.is_read %}notif-unread{% endif %}">
-                        <div class="notif-title">📢 {{ n.title }}</div>
-                        <div class="notif-desc">{{ n.message }}</div>
-                        <div class="notif-time">{{ n.created_at[:16] }}</div>
-                    </div>
-                    {% else %}
-                    <p class="text-muted text-center" style="padding: 1.5rem 0;">No new notifications</p>
-                    {% endfor %}
-                </div>
-            </div>
-
-            <!-- Profile Summary Card -->
-            <div class="card-box">
-                <div class="box-header">
-                    <h3>Profile Snapshot</h3>
-                    <a href="/profile" class="edit-link">Edit</a>
-                </div>
-                <div class="profile-snapshot-list">
-                    <div class="snapshot-row">
-                        <span class="snap-label">District:</span>
-                        <span class="snap-val">{{ profile.district|default('Not set') }}</span>
-                    </div>
-                    <div class="snapshot-row">
-                        <span class="snap-label">Family Income:</span>
-                        <span class="snap-val">₹{{ "{:,.0f}".format(profile.annual_family_income|default(0)) }}</span>
-                    </div>
-                    <div class="snapshot-row">
-                        <span class="snap-label">Category:</span>
-                        <span class="snap-val">{{ profile.category|default('General') }}</span>
-                    </div>
-                    <div class="snapshot-row">
-                        <span class="snap-label">Student Status:</span>
-                        <span class="snap-val">{% if profile.is_student %}Yes (Enrolled){% else %}No{% endif %}</span>
-                    </div>
-                </div>
-            </div>
+        <div id="recentApplicationsList" class="dashboard-apps-list">
+            <!-- Dynamically populated by dashboard.js via /api/v1/citizens/{id}/applications -->
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block citizen_scripts %}
+<script type="module" src="/assets/js/pages/dashboard.js"></script>
 {% endblock %}

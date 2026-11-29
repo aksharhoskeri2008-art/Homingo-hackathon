@@ -223,6 +223,7 @@ def test_websocket_origin_enforcement_in_non_demo_mode():
     with patch.object(settings, "DEMO_MODE", False), \
          patch.object(settings, "GEMINI_API_KEY", "prod-gemini-key"), \
          patch.object(settings, "OFFICER_API_KEY", "prod-officer-key-12345"), \
+         patch.object(settings, "OFFICER_PASSWORD", "prod-officer-password-12345"), \
          patch.object(settings, "CITIZEN_TOKEN_SECRET", "prod-citizen-token-secret-12345"), \
          patch.object(settings, "WS_ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:5173"):
         with TestClient(app) as client:
@@ -235,9 +236,9 @@ def test_websocket_origin_enforcement_in_non_demo_mode():
 
 @pytest.mark.asyncio
 async def test_serve_demo_ui_disabled_returns_404():
-    """When SERVE_DEMO_UI=false, requesting / returns 404."""
+    """When SERVE_DEMO_UI=false, requesting /demo-ui returns 404."""
     settings = get_settings()
     with patch.object(settings, "SERVE_DEMO_UI", False):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as ac:
-            res = await ac.get("/")
+            res = await ac.get("/demo-ui")
             assert res.status_code == 404

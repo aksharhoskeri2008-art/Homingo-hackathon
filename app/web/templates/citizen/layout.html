@@ -1,37 +1,28 @@
 {% extends "base.html" %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="/static/css/citizen.css">
+<link rel="stylesheet" href="/assets/css/citizen.css">
 {% block citizen_head %}{% endblock %}
 {% endblock %}
 
 {% block body_class %}citizen-body{% endblock %}
 
 {% block layout %}
-<!-- Accessibility & Top Announcement Bar -->
+<!-- Top Announcement Bar -->
 <div class="top-announcement-bar">
     <div class="container bar-content">
-        <span class="portal-tag">🏛️ Government of Karnataka &bull; Unified Citizen Welfare &amp; Public Services</span>
+        <span class="portal-tag" data-i18n="portal.karnataka">🏛️ Government of Karnataka &bull; Unified Citizen Welfare &amp; Public Services</span>
         <div class="top-actions">
-            <span class="helpline-text">Helpline: <strong>1902</strong> / <strong>080-22220000</strong></span>
-            <div class="portal-switchers">
-                {% if user %}
-                    <span class="user-greeting">👤 {{ user.full_name }} ({{ user.role|title }})</span>
-                    {% if user.role == 'citizen' %}
-                        <a href="/dashboard" class="header-link">Dashboard</a>
-                        <a href="/profile" class="header-link">My Profile</a>
-                    {% elif user.role == 'officer' %}
-                        <a href="/officer/dashboard" class="header-link">Officer Desk &rarr;</a>
-                    {% elif user.role == 'admin' %}
-                        <a href="/admin/dashboard" class="header-link">Admin Console &rarr;</a>
-                    {% endif %}
-                    <a href="/auth/logout" class="header-link logout-link">Logout</a>
-                {% else %}
-                    <a href="/auth/login" class="header-link">Citizen Login</a>
-                    <a href="/auth/register" class="header-link">Register</a>
-                    <a href="/auth/officer-login" class="portal-switch-link">Officer Portal &rarr;</a>
-                    <a href="/auth/admin-login" class="portal-switch-link">Admin &rarr;</a>
-                {% endif %}
+            <span class="helpline-text" data-i18n="helpline">Helpline: 1902 / 080-22220000</span>
+            <div class="lang-switch-group">
+                <button type="button" class="lang-pill" data-lang-btn="en">EN</button>
+                <button type="button" class="lang-pill" data-lang-btn="kn">ಕನ್ನಡ</button>
+                <button type="button" class="lang-pill" data-lang-btn="hi">हिन्दी</button>
+            </div>
+            <div class="portal-switchers" id="portalHeaderAuth">
+                <a href="/login" class="header-link" id="headerLoginLink" data-i18n="nav.login">Citizen Login</a>
+                <a href="/register" class="header-link" id="headerRegisterLink" data-i18n="nav.register">Register</a>
+                <a href="/officer/login" class="portal-switch-link" data-i18n="nav.officer_portal">Officer Portal &rarr;</a>
             </div>
         </div>
     </div>
@@ -43,8 +34,8 @@
         <a href="/" class="brand-link">
             <div class="brand-emblem">🏛️</div>
             <div class="brand-text">
-                <span class="brand-title">{{ project_name|default("JANASEVA AI") }}</span>
-                <span class="brand-subtitle">ಜನಸೇವಾ ಸಾರ್ವಜನಿಕ ವೇದಿಕೆ &bull; Citizen Public Services</span>
+                <span class="brand-title" data-i18n="brand.title">{{ project_name|default("JANASEVA AI") }}</span>
+                <span class="brand-subtitle" data-i18n="brand.subtitle">ಜನಸೇವಾ ಸಾರ್ವಜನಿಕ ವೇದಿಕೆ &bull; Citizen Public Services</span>
             </div>
         </a>
 
@@ -53,118 +44,79 @@
         </button>
 
         <nav class="citizen-nav" id="citizenNav">
-            <a href="/" class="nav-item {% if active_page == 'home' %}active{% endif %}">Home</a>
-            <a href="/schemes" class="nav-item {% if active_page == 'schemes' %}active{% endif %}">Welfare Schemes</a>
-            <a href="/healthcare" class="nav-item {% if active_page == 'healthcare' %}active{% endif %}">Healthcare</a>
-            <a href="/scholarships" class="nav-item {% if active_page == 'scholarships' %}active{% endif %}">Scholarships</a>
-            <a href="/shop-registration" class="nav-item {% if active_page == 'shop_registration' %}active{% endif %}">Shop Registration</a>
-            {% if user and user.role == 'citizen' %}
-            <a href="/my-applications" class="nav-item {% if active_page == 'my_applications' %}active{% endif %}">Track Applications</a>
-            <a href="/dashboard" class="nav-btn-portal">Citizen Dashboard</a>
-            {% elif not user %}
-            <a href="/auth/login" class="nav-btn-portal">Sign In</a>
-            {% endif %}
+            <a href="/" class="nav-item" data-nav="home" data-i18n="nav.home">Home</a>
+            <a href="/schemes" class="nav-item" data-nav="schemes" data-i18n="nav.schemes">Welfare Schemes</a>
+            <a href="/healthcare" class="nav-item" data-nav="healthcare" data-i18n="nav.healthcare">Healthcare</a>
+            <a href="/shop" class="nav-item" data-nav="shop" data-i18n="nav.shop">Shop Registration</a>
+            <a href="/documents" class="nav-item citizen-auth-only" data-nav="documents" data-i18n="nav.documents">Document Vault</a>
+            <a href="/applications" class="nav-item citizen-auth-only" data-nav="applications" data-i18n="nav.applications">Track Applications</a>
+            <a href="/notifications" class="nav-item nav-bell citizen-auth-only" data-nav="notifications" id="navNotificationBell" title="Notifications" aria-label="Notifications">
+                <span class="bell-icon">🔔</span>
+                <span class="unread-badge" id="notificationBadge" style="display: none;">0</span>
+            </a>
+            <a href="/dashboard" class="nav-btn-portal citizen-auth-only" data-i18n="nav.dashboard">Dashboard</a>
+            <a href="/login" class="nav-btn-portal citizen-guest-only" id="navSignInBtn" data-i18n="nav.login">Sign In</a>
         </nav>
     </div>
 </header>
 
-<!-- Demo Evaluation Banner (Dev Mode) -->
+{% if demo_mode %}
+<!-- Demo Evaluation Banner -->
 <div class="demo-eval-banner">
     <div class="container demo-inner">
-        <span class="demo-badge">DEVELOPMENT DEMO QUICK ACCESS</span>
-        <span class="demo-text">Fast One-Click Logins for Evaluation:</span>
-        <a href="/auth/demo/citizen" class="demo-btn">Demo Citizen (Ravi)</a>
-        <a href="/auth/demo/officer" class="demo-btn">Demo Officer (K. Raman)</a>
-        <a href="/auth/demo/admin" class="demo-btn">Demo Admin</a>
+        <span class="demo-badge">DEMO MODE ACTIVE</span>
+        <span class="demo-text">Fast Persona Access &amp; Testing:</span>
+        <a href="/login?demo=1" class="demo-btn">Citizen Fast Login</a>
+        <a href="/officer/login?demo=1" class="demo-btn">Officer Fast Login</a>
     </div>
 </div>
+{% endif %}
 
 <!-- Main Page Content -->
 <main class="citizen-main">
     {% block content %}{% endblock %}
 </main>
 
-<!-- Floating Multilingual AI Assistant Button -->
-<div class="ai-assistant-fab" id="openAiChat" title="Janaseva Multilingual AI Assistant">
-    <span class="fab-icon">🤖</span>
-    <span class="fab-label">Ask Janaseva AI</span>
-</div>
-
-<!-- AI Chat Drawer / Modal Component -->
-<div class="ai-chat-drawer" id="aiChatDrawer">
-    <div class="ai-chat-header">
-        <div class="ai-title-wrap">
-            <span class="ai-avatar">🤖</span>
-            <div>
-                <h4>JANASEVA Multilingual AI</h4>
-                <span class="ai-status-text">Online &bull; ಕನ್ನಡ | हिन्दी | English</span>
-            </div>
-        </div>
-        <button class="ai-close-btn" id="closeAiChat">&times;</button>
-    </div>
-
-    <div class="ai-lang-selector">
-        <span>Language:</span>
-        <button class="lang-btn active" data-lang="en">English</button>
-        <button class="lang-btn" data-lang="kn">ಕನ್ನಡ</button>
-        <button class="lang-btn" data-lang="hi">हिन्दी</button>
-    </div>
-
-    <div class="ai-messages-container" id="aiMessages">
-        <div class="ai-message ai-msg-bot">
-            <p>Namaskara! I am your Janaseva AI assistant. How can I help you with government welfare schemes, scholarships, healthcare, or application requirements today?</p>
-        </div>
-    </div>
-
-    <div class="ai-quick-prompts">
-        <button class="quick-chip" data-prompt="Am I eligible for SSP post-matric scholarship?">SSP Scholarship</button>
-        <button class="quick-chip" data-prompt="What are the benefits of Arogya Karnataka?">Arogya Healthcare</button>
-        <button class="quick-chip" data-prompt="Tell me about Yuva Nidhi scheme">Yuva Nidhi</button>
-    </div>
-
-    <div class="ai-chat-input-area">
-        <button class="ai-voice-btn" id="aiVoiceBtn" title="Speak in Kannada, Hindi, or English">🎤</button>
-        <input type="text" id="aiChatInput" placeholder="Type your question or click mic..." autocomplete="off">
-        <button class="ai-send-btn" id="aiSendBtn">&rarr;</button>
-    </div>
-</div>
-
 <!-- Citizen Footer -->
 <footer class="citizen-footer">
     <div class="container footer-grid">
         <div class="footer-col">
-            <h4>JANASEVA AI Citizen Platform</h4>
+            <h4 data-i18n="brand.title">JANASEVA AI Citizen Platform</h4>
             <p>Unified digital access to public welfare schemes, municipal enterprise licenses, student educational grants, and local healthcare clinics.</p>
         </div>
         <div class="footer-col">
             <h4>Quick Services</h4>
             <ul>
-                <li><a href="/schemes">Discover Welfare Schemes</a></li>
-                <li><a href="/healthcare">Nearby Primary Health Centers</a></li>
-                <li><a href="/scholarships">Student Post-Matric Scholarships</a></li>
-                <li><a href="/shop-registration">Karnataka Shops &amp; Commercial Est. Act</a></li>
+                <li><a href="/schemes" data-i18n="nav.schemes">Discover Welfare Schemes</a></li>
+                <li><a href="/healthcare" data-i18n="nav.healthcare">Nearby Primary Health Centers</a></li>
+                <li><a href="/shop" data-i18n="nav.shop">Shop Registration</a></li>
+                <li><a href="/documents" data-i18n="nav.documents">Citizen Document Vault</a></li>
             </ul>
         </div>
         <div class="footer-col">
-            <h4>Officer &amp; Admin Access</h4>
+            <h4>Officer Access</h4>
             <ul>
-                <li><a href="/auth/officer-login">Government Officer Login</a></li>
-                <li><a href="/auth/admin-login">System Administrator Login</a></li>
+                <li><a href="/officer/login" data-i18n="nav.officer_portal">Government Officer Login</a></li>
                 <li><a href="/health" target="_blank">System API Health</a></li>
             </ul>
         </div>
     </div>
     <div class="footer-bottom">
         <div class="container">
-            <p>&copy; 2026 JANASEVA AI &bull; State Public Service Technology Initiative &bull; Powered by FastAPI &amp; Lightweight AI</p>
+            <p>&copy; 2026 JANASEVA AI &bull; State Public Service Technology Initiative</p>
         </div>
     </div>
 </footer>
+
+{% if page != 'login' and page != 'register' %}
+{% include "citizen/assistant.html" %}
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/doc_verification.js"></script>
-<script src="/static/js/citizen.js"></script>
-<script src="/static/js/ai_assistant.js"></script>
+<script type="module" src="/assets/js/citizen.js"></script>
+{% if page != 'login' and page != 'register' %}
+<script type="module" src="/assets/js/assistant.js"></script>
+{% endif %}
 {% block citizen_scripts %}{% endblock %}
 {% endblock %}

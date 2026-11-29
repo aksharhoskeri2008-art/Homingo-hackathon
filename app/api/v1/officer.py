@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import hmac
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -6,8 +7,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.rate_limit import rate_limit
-from app.core.security import require_officer_key
+from app.core.config import get_settings
+from app.core.rate_limit import global_rate_limiter, rate_limit
+from app.core.security import generate_officer_token, require_officer_key
 from app.db.session import get_db
 from app.models.entities import (
     Application,
@@ -26,6 +28,8 @@ from app.schemas.application import (
     OfficerDecisionIn,
     OfficerDocumentDecisionIn,
     OfficerDocumentListPage,
+    OfficerLoginRequest,
+    OfficerLoginResponse,
     OfficerQueueItem,
     OfficerQueueResponse,
     OfficerRequestDocsIn,
@@ -40,6 +44,66 @@ from app.schemas.vault_fields import CANONICAL_DOC_SCHEMAS
 from app.services.healthcare_service import _appointment_to_schema
 from app.services.rule_engine import evaluate_eligibility
 from app.services.vault_service import get_citizen_vault
+
+auth_router = APIRouter(
+    prefix="/api/v1/officer",
+    tags=["officer"],
+)
+
+
+@auth_router.post(
+    "/login",
+    response_model=OfficerLoginResponse,
+    summary="Authenticate officer session using name and password",
+    tags=["officer"],
+    dependencies=[
+        Depends(rate_limit("login_ip", 5, 60, "ip")),
+    ],
+    responses=make_error_responses(400, 401, 422, 429),
+)
+async def officer_login(
+    payload: OfficerLoginRequest,
+) -> OfficerLoginResponse:
+    """Authenticate government officer using name and password.
+
+    Never exposes the static officer key. Returns HMAC bearer token with role claim.
+    """
+    settings = get_settings()
+    lockout_key = f"officer:{payload.name}"
+
+    # 1. Check if officer account is currently locked out
+    remaining_lock = global_rate_limiter.check_phone_lockout(lockout_key)
+    if remaining_lock is not None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many failed login attempts. Account temporarily locked for {remaining_lock} seconds.",
+            headers={"Retry-After": str(remaining_lock)},
+        )
+
+    # 2. Verify password in constant time
+    is_valid = hmac.compare_digest(payload.password, settings.OFFICER_PASSWORD)
+    if not is_valid:
+        lock_seconds = global_rate_limiter.record_failed_login(lockout_key)
+        if lock_seconds is not None:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Too many failed login attempts. Account temporarily locked for {lock_seconds} seconds.",
+                headers={"Retry-After": str(lock_seconds)},
+            )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid officer credentials",
+        )
+
+    # 3. Successful login: clear lockout tracking and return token
+    global_rate_limiter.record_successful_login(lockout_key)
+    token, expires_at = generate_officer_token(payload.name)
+    return OfficerLoginResponse(
+        token=token,
+        expires_at=expires_at,
+        officer=payload.name,
+    )
+
 
 router = APIRouter(
     prefix="/api/v1/officer",
@@ -314,6 +378,7 @@ async def decide_officer_document(
     doc_id: int,
     payload: OfficerDocumentDecisionIn,
     db: AsyncSession = Depends(get_db),
+    actor: str = Depends(require_officer_key),
 ) -> OfficerDocumentOut:
     stmt = select(VerifiedDocument).where(VerifiedDocument.id == doc_id)
     doc = (await db.execute(stmt)).scalar_one_or_none()
@@ -393,7 +458,7 @@ async def decide_officer_document(
 
             audit = AuditLog(
                 application_id=app_to_check.id,
-                actor=payload.officer_id or "officer",
+                actor=payload.officer_id or (actor if actor != "officer-key" else "officer"),
                 action="DOCS_ADDED_RECHECK",
                 details={
                     "doc_id": doc.id,
@@ -410,7 +475,7 @@ async def decide_officer_document(
     # Record every decision in DocumentAudit
     doc_audit = DocumentAudit(
         doc_id=doc.id,
-        officer_id=payload.officer_id or "officer",
+        officer_id=payload.officer_id or (actor if actor != "officer-key" else "officer"),
         decision=payload.decision,
         remarks=payload.remarks,
         created_at=now,
@@ -471,6 +536,7 @@ async def request_application_documents(
     ref_no: str,
     payload: OfficerRequestDocsIn,
     db: AsyncSession = Depends(get_db),
+    actor: str = Depends(require_officer_key),
 ) -> ApplicationOut:
     """Request additional documents for an application in OFFICER_REVIEW or MISSING_DOCS."""
     allowed_types = set(CANONICAL_DOC_SCHEMAS.keys())
@@ -506,7 +572,7 @@ async def request_application_documents(
 
     audit = AuditLog(
         application_id=application.id,
-        actor=payload.officer_id or "officer",
+        actor=payload.officer_id or (actor if actor != "officer-key" else "officer"),
         action="OFFICER_REQUEST_DOCS",
         details={
             "requested_doc_types": payload.doc_types,
@@ -541,6 +607,7 @@ async def decide_officer_application(
     ref_no: str,
     payload: OfficerDecisionIn,
     db: AsyncSession = Depends(get_db),
+    actor: str = Depends(require_officer_key),
 ) -> ApplicationOut:
     stmt = (
         select(Application)
@@ -597,7 +664,7 @@ async def decide_officer_application(
 
     audit = AuditLog(
         application_id=application.id,
-        actor=payload.officer_id or "officer",
+        actor=payload.officer_id or (actor if actor != "officer-key" else "officer"),
         action=f"OFFICER_{new_status}",
         details={
             "decision": new_status,

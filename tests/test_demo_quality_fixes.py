@@ -352,11 +352,11 @@ async def test_officer_stats_separate_metrics_no_fabrication() -> None:
 
 @pytest.mark.asyncio
 async def test_static_index_missing_returns_404_json() -> None:
-    """GET / when index.html is missing returns JSON 404 rather than 500."""
+    """GET /demo-ui when index.html is missing returns JSON 404 rather than 500."""
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         with patch("pathlib.Path.is_file", return_value=False):
-            res = await client.get("/")
+            res = await client.get("/demo-ui")
             assert res.status_code == 404
             assert res.headers["content-type"].startswith("application/json")
             assert "Index page not found" in res.json()["detail"]

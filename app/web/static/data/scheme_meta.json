@@ -1,0 +1,178 @@
+{
+  "AYUSHMAN_LITE": {
+    "title": {
+      "en": "Ayushman Bharat Lite Primary Care Subsidy",
+      "hi": "आयुष्मान भारत लाइट प्राथमिक देखभाल सब्सिडी",
+      "kn": "ಆಯುಷ್ಮಾನ್ ಭಾರತ್ ಲೈಟ್ ಪ್ರಾಥಮಿಕ ಆರೈಕೆ ಸಬ್ಸಿಡಿ"
+    },
+    "short_description": {
+      "en": "Subsidized outpatient consultations and essential diagnostics for low-income households.",
+      "hi": "कम आय वाले परिवारों के लिए रियायती बाह्य रोगी परामर्श और आवश्यक निदान।",
+      "kn": "ಕಡಿಮೆ ಆದಾಯದ ಕುಟುಂಬಗಳಿಗೆ ರಿಯಾಯಿತಿ ಹೊರರೋಗಿ ಸಮಾಲೋಚನೆ ಮತ್ತು ಅಗತ್ಯ ತಪಾಸಣೆಗಳು."
+    },
+    "benefits": {
+      "en": "Cashless diagnostics up to ₹10,000 per annum and free generic medicines at empaneled primary health centers.",
+      "hi": "प्रति वर्ष ₹10,000 तक कैशलेस निदान और सूचीबद्ध प्राथमिक स्वास्थ्य केंद्रों पर मुफ्त जेनेरिक दवाएं।",
+      "kn": "ವರ್ಷಕ್ಕೆ ₹10,000 ವರೆಗೆ ನಗದುರಹಿತ ತಪಾಸಣೆ ಮತ್ತು ನೋಂದಾಯಿತ ಪ್ರಾಥಮಿಕ ಆರೋಗ್ಯ ಕೇಂದ್ರಗಳಲ್ಲಿ ಉಚಿತ ಜೆನೆರಿಕ್ ಔಷಧಿಗಳು."
+    },
+    "category": {
+      "en": "Healthcare",
+      "hi": "स्वास्थ्य सेवा",
+      "kn": "ಆರೋಗ್ಯ ಸೇವೆ"
+    }
+  },
+  "POST_MATRIC_MERIT": {
+    "title": {
+      "en": "Post-Matric Merit Cum Means Scholarship",
+      "hi": "पोस्ट-मैट्रिक मेरिट कम मीन्स छात्रवृत्ति",
+      "kn": "ಮೆಟ್ರಿಕ್ ನಂತರದ ಮೆರಿಟ್ ಕಮ್ ಮೀನ್ಸ್ ವಿದ್ಯಾರ್ಥಿವೇತನ"
+    },
+    "short_description": {
+      "en": "Financial assistance for meritorious students from economically weaker backgrounds pursuing higher education.",
+      "hi": "उच्च शिक्षा प्राप्त कर रहे आर्थिक रूप से कमजोर पृष्ठभूमि के मेधावी छात्रों के लिए वित्तीय सहायता।",
+      "kn": "ಉನ್ನತ ಶಿಕ್ಷಣ ಪಡೆಯುತ್ತಿರುವ ಆರ್ಥಿಕವಾಗಿ ಹಿಂದುಳಿದ ಪ್ರತಿಭಾವಂತ ವಿದ್ಯಾರ್ಥಿಗಳಿಗೆ ಆರ್ಥಿಕ ನೆರವು."
+    },
+    "benefits": {
+      "en": "100% course fee waiver and ₹2,500 monthly stipend credited directly to bank account.",
+      "hi": "100% शिक्षण शुल्क छूट और बैंक खाते में सीधे ₹2,500 मासिक वजीफा।",
+      "kn": "100% ಶೈಕ್ಷಣಿಕ ಶುಲ್ಕ ಮನ್ನಾ ಮತ್ತು ಬ್ಯಾಂಕ್ ಖಾತೆಗೆ ನೇರವಾಗಿ ₹2,500 ಮಾಸಿಕ ಭತ್ಯೆ."
+    },
+    "category": {
+      "en": "Scholarship",
+      "hi": "छात्रवृत्ति",
+      "kn": "ವಿದ್ಯಾರ್ಥಿವೇತನ"
+    }
+  },
+  "FIRST_GEN_TECH": {
+    "title": {
+      "en": "First Generation Technical Education Incentive Award",
+      "hi": "प्रथम पीढ़ी तकनीकी शिक्षा प्रोत्साहन पुरस्कार",
+      "kn": "ಮೊದಲ ತಲೆಮಾರಿನ ತಾಂತ್ರಿಕ ಶಿಕ್ಷಣ ಪ್ರೋತ್ಸಾಹಕ ಪ್ರಶಸ್ತಿ"
+    },
+    "short_description": {
+      "en": "Special grant for first-generation diploma and engineering learners residing in Karnataka.",
+      "hi": "कर्नाटक में रहने वाले पहली पीढ़ी के डिप्लोमा और इंजीनियरिंग शिक्षार्थियों के लिए विशेष अनुदान।",
+      "kn": "ಕರ್ನಾಟಕದಲ್ಲಿ ವಾಸಿಸುವ ಮೊದಲ ತಲೆಮಾರಿನ ಡಿಪ್ಲೊಮಾ ಮತ್ತು ಎಂಜಿನಿಯರಿಂಗ್ ಕಲಿಯುವವರಿಗೆ ವಿಶೇಷ ಅನುದಾನ."
+    },
+    "benefits": {
+      "en": "One-time technical equipment allowance of ₹35,000 plus annual laptop procurement grant.",
+      "hi": "₹35,000 का एकमुश्त तकनीकी उपकरण भत्ता और वार्षिक लैपटॉप खरीद अनुदान।",
+      "kn": "₹35,000 ರ ಒಂದು ಬಾರಿಯ ತಾಂತ್ರಿಕ ಸಲಕರಣೆ ಭತ್ಯೆ ಮತ್ತು ವಾರ್ಷಿಕ ಲ್ಯಾಪ್‌ಟಾಪ್ ಖರೀದಿ ಅನುದಾನ."
+    },
+    "category": {
+      "en": "Scholarship",
+      "hi": "छात्रवृत्ति",
+      "kn": "ವಿದ್ಯಾರ್ಥಿವೇತನ"
+    }
+  },
+  "MSME_RETAIL_SHOP": {
+    "title": {
+      "en": "MSME Retail Enterprise Trade Licence",
+      "hi": "एमएसएमई खुदरा उद्यम व्यापार लाइसेंस",
+      "kn": "ಎಂಎಸ್‌ಎಂಇ ಚಿಲ್ಲರೆ ವ್ಯಾಪಾರ ಪರವಾನಗಿ"
+    },
+    "short_description": {
+      "en": "Statutory trade registration under the Karnataka Shops & Commercial Establishments Act.",
+      "hi": "कर्नाटक दुकान और वाणिज्यिक प्रतिष्ठान अधिनियम के तहत वैधानिक व्यापार पंजीकरण।",
+      "kn": "ಕರ್ನಾಟಕ ಅಂಗಡಿಗಳು ಮತ್ತು ವಾಣಿಜ್ಯ ಸಂಸ್ಥೆಗಳ ಕಾಯ್ದೆಯಡಿಯಲ್ಲಿ ಶಾಸನಬದ್ಧ ವ್ಯಾಪಾರ ನೋಂದಣಿ."
+    },
+    "benefits": {
+      "en": "Instant digital Form A certificate with municipal compliance protection and utility tariff eligibility.",
+      "hi": "नगर निगम अनुपालन सुरक्षा और उपयोगिता टैरिफ पात्रता के साथ त्वरित डिजिटल फॉर्म ए प्रमाणपत्र।",
+      "kn": "ನಗರಪಾಲಿಕೆ ಅನುಸರಣೆ ರಕ್ಷಣೆ ಮತ್ತು ರಿಯಾಯಿತಿ ದರದೊಂದಿಗೆ ತಕ್ಷಣದ ಡಿಜಿಟಲ್ ಫಾರ್ಮ್ ಎ ಪ್ರಮಾಣಪತ್ರ."
+    },
+    "category": {
+      "en": "Commercial",
+      "hi": "व्यापार",
+      "kn": "ವಾಣಿಜ್ಯ"
+    }
+  },
+  "FOOD_STALL_PERMIT": {
+    "title": {
+      "en": "Municipal Food Stall & Kiosk Commercial Permit",
+      "hi": "नगरपालिका खाद्य स्टॉल और कियोस्क वाणिज्यिक परमिट",
+      "kn": "ಪುರಸಭೆ ಆಹಾರ ಮಳಿಗೆ ಮತ್ತು ಕಿಯೋಸ್ಕ್ ವಾಣಿಜ್ಯ ಪರವಾನಗಿ"
+    },
+    "short_description": {
+      "en": "Designated vending permit for small food kiosks, bakeries, and street retail stalls.",
+      "hi": "छोटे खाद्य कियोस्क, बेकरी और सड़क खुदरा स्टालों के लिए निर्दिष्ट वेंडिंग परमिट।",
+      "kn": "ಸಣ್ಣ ಆಹಾರ ಕಿಯೋಸ್ಕ್‌ಗಳು, ಬೇಕರಿಗಳು ಮತ್ತು ರಸ್ತೆಬದಿಯ ಮಳಿಗೆಗಳಿಗೆ ನಿಗದಿತ ಮಾರಾಟ ಪರವಾನಗಿ."
+    },
+    "benefits": {
+      "en": "Designated commercial zone vending badge, municipal hygiene certification, and subsidized waste clearance.",
+      "hi": "नामित वाणिज्यिक क्षेत्र वेंडिंग बैज, नगरपालिका स्वच्छता प्रमाणन और रियायती कचरा निपटान।",
+      "kn": "ನಿಗದಿತ ವಾಣಿಜ್ಯ ವಲಯ ಮಾರಾಟ ಬ್ಯಾಡ್ಜ್, ಪುರಸಭೆ ನೈರ್ಮಲ್ಯ ಪ್ರಮಾಣೀಕರಣ ಮತ್ತು ರಿಯಾಯಿತಿ ತ್ಯಾಜ್ಯ ವಿಲೇವಾರಿ."
+    },
+    "category": {
+      "en": "Commercial",
+      "hi": "व्यापार",
+      "kn": "ವಾಣಿಜ್ಯ"
+    }
+  },
+  "PENSION_SENIOR": {
+    "title": {
+      "en": "Senior Citizen Monthly Social Security Pension",
+      "hi": "वरिष्ठ नागरिक मासिक सामाजिक सुरक्षा पेंशन",
+      "kn": "ಹಿರಿಯ ನಾಗರಿಕರ ಮಾಸಿಕ ಸಾಮಾಜಿಕ ಭದ್ರತಾ ಪಿಂಚಣಿ"
+    },
+    "short_description": {
+      "en": "Direct monthly pension support for elder citizens aged 65 and above in low-income brackets.",
+      "hi": "कम आय वर्ग के 65 वर्ष और उससे अधिक आयु के वरिष्ठ नागरिकों के लिए प्रत्यक्ष मासिक पेंशन सहायता।",
+      "kn": "ಕಡಿಮೆ ಆದಾಯದ 65 ವರ್ಷ ಮತ್ತು ಮೇಲ್ಪಟ್ಟ ಹಿರಿಯ ನಾಗರಿಕರಿಗೆ ನೇರ ಮಾಸಿಕ ಪಿಂಚಣಿ ಬೆಂಬಲ."
+    },
+    "benefits": {
+      "en": "Monthly Direct Benefit Transfer (DBT) of ₹2,000 directly deposited to Aadhaar-linked savings account.",
+      "hi": "आधार से जुड़े बचत खाते में सीधे ₹2,000 का मासिक प्रत्यक्ष लाभ अंतरण (DBT)।",
+      "kn": "ಆಧಾರ್ ಲಿಂಕ್ ಮಾಡಿದ ಉಳಿತಾಯ ಖಾತೆಗೆ ನೇರವಾಗಿ ತಿಂಗಳಿಗೆ ₹2,000 ನೇರ ನಗದು ವರ್ಗಾವಣೆ (ಡಿಬಿಟಿ)."
+    },
+    "category": {
+      "en": "Welfare",
+      "hi": "कल्याण",
+      "kn": "ಕಲ್ಯಾಣ"
+    }
+  },
+  "RATION_BPL": {
+    "title": {
+      "en": "Priority Household Antyodaya BPL Food Security Card",
+      "hi": "प्राथमिकता गृहस्थी अंत्योदय बीपीएल खाद्य सुरक्षा कार्ड",
+      "kn": "ಆದ್ಯತಾ ಕುಟುಂಬ ಅಂತ್ಯೋದಯ ಬಿಪಿಎಲ್ ಆಹಾರ ಭದ್ರತಾ ಕಾರ್ಡ್"
+    },
+    "short_description": {
+      "en": "Statutory subsidized foodgrain allocation under National and State Food Security guarantees.",
+      "hi": "राष्ट्रीय और राज्य खाद्य सुरक्षा गारंटी के तहत वैधानिक रियायती खाद्यान्न आवंटन।",
+      "kn": "ರಾಷ್ಟ್ರೀಯ ಮತ್ತು ರಾಜ್ಯ ಆಹಾರ ಭದ್ರತಾ ಖಾತರಿಯ ಅಡಿಯಲ್ಲಿ ಶಾಸನಬದ್ಧ ರಿಯಾಯಿತಿ ಧಾನ್ಯ ಹಂಚಿಕೆ."
+    },
+    "benefits": {
+      "en": "Free monthly entitlement of 10 kg rice and food staples per family member via Fair Price Shops.",
+      "hi": "उचित मूल्य की दुकानों के माध्यम से प्रति परिवार सदस्य 10 किलोग्राम मुफ्त चावल और आवश्यक खाद्य सामग्री।",
+      "kn": "ನ್ಯಾಯಬೆಲೆ ಅಂಗಡಿಗಳ ಮೂಲಕ ಪ್ರತಿ ಕುಟುಂಬದ ಸದಸ್ಯರಿಗೆ ತಿಂಗಳಿಗೆ 10 ಕೆಜಿ ಉಚಿತ ಅಕ್ಕಿ ಮತ್ತು ಅಗತ್ಯ ಆಹಾರ ಧಾನ್ಯಗಳು."
+    },
+    "category": {
+      "en": "Welfare",
+      "hi": "कल्याण",
+      "kn": "ಕಲ್ಯಾಣ"
+    }
+  },
+  "HOUSING_SUBSIDY": {
+    "title": {
+      "en": "Pradhan Mantri Awas Yojana Urban Housing Assistance",
+      "hi": "प्रधानमंत्री आवास योजना शहरी आवास सहायता",
+      "kn": "ಪ್ರಧಾನ ಮಂತ್ರಿ ಆವಾಸ್ ಯೋಜನೆ ನಗರ ವಸತಿ ನೆರವು"
+    },
+    "short_description": {
+      "en": "Credit-linked subsidy and capital assistance for constructing or purchasing pucca housing units.",
+      "hi": "पक्के मकानों के निर्माण या खरीद के लिए क्रेडिट-लिंक्ड सब्सिडी और पूंजीगत सहायता।",
+      "kn": "ಪಕ್ಕಾ ಮನೆಗಳ ನಿರ್ಮಾಣ ಅಥವಾ ಖರೀದಿಗೆ ಸಾಲ ಆಧಾರಿತ ಸಬ್ಸಿಡಿ ಮತ್ತು ಬಂಡವಾಳ ನೆರವು."
+    },
+    "benefits": {
+      "en": "Up to ₹2,67,000 upfront interest subsidy on home construction loans disbursed directly to lending bank.",
+      "hi": "ऋणदाता बैंक को सीधे वितरित गृह निर्माण ऋण पर ₹2,67,000 तक की अग्रिम ब्याज सब्सिडी।",
+      "kn": "ಸಾಲ ನೀಡುವ ಬ್ಯಾಂಕ್‌ಗೆ ನೇರವಾಗಿ ಬಿಡುಗಡೆ ಮಾಡಲಾಗುವ ಮನೆ ನಿರ್ಮಾಣ ಸಾಲದ ಮೇಲೆ ₹2,67,000 ವರೆಗೆ ಮುಂಗಡ ಬಡ್ಡಿ ಸಬ್ಸಿಡಿ."
+    },
+    "category": {
+      "en": "Welfare",
+      "hi": "कल्याण",
+      "kn": "ಕಲ್ಯಾಣ"
+    }
+  }
+}

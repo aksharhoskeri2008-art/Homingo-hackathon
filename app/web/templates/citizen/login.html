@@ -1,46 +1,68 @@
 {% extends "citizen/layout.html" %}
 
-{% block title %}Citizen Login{% endblock %}
+{% block title %}Citizen Login - JANASEVA AI{% endblock %}
 
 {% block content %}
-<div class="container auth-container">
+<div class="container auth-container" data-page="login">
     <div class="auth-card">
         <div class="auth-header">
             <span class="auth-icon">🏛️</span>
-            <h2>Citizen Portal Login</h2>
-            <p>Access your welfare profile, applications, and scheme discovery</p>
+            <h2 data-i18n="auth.login_title">Citizen Portal Sign In</h2>
+            <p data-i18n="auth.login_subtitle">Enter your 10-digit registered mobile number to receive a secure OTP</p>
         </div>
 
-        {% if error %}
-        <div class="alert alert-danger">
-            {{ error }}
+        {% if demo_mode %}
+        <div class="alert alert-info" id="demoOtpHint">
+            <strong>⚡ Demo Evaluation Mode:</strong> The verification OTP for any valid citizen is <code>123456</code>.
         </div>
         {% endif %}
 
-        <form action="/auth/login" method="POST" class="auth-form">
-            <div class="form-group">
-                <label for="username">Username / Mobile Number</label>
-                <input type="text" id="username" name="username" value="{{ username|default('') }}" required placeholder="Enter username or mobile" class="form-input">
+        <!-- Step 1: Phone input -->
+        <div id="stepPhone" class="auth-step-panel">
+            <form id="phoneForm" class="auth-form" novalidate>
+                <div class="form-group">
+                    <label for="citizenPhoneInput" data-i18n="auth.phone_label">Mobile Number</label>
+                    <input type="tel" id="citizenPhoneInput" name="phone" maxlength="10" placeholder="10-digit mobile number (e.g. 9876543210)" class="form-input" required autocomplete="tel">
+                    <div id="phoneError" class="field-error"></div>
+                </div>
+
+                <button type="button" id="requestOtpBtn" class="btn btn-primary btn-block" data-i18n="auth.send_otp">Send OTP &rarr;</button>
+            </form>
+        </div>
+
+        <!-- Step 2: OTP input -->
+        <div id="stepOtp" class="auth-step-panel" style="display: none;">
+            <div class="otp-meta-box">
+                <p>An OTP code has been sent to <strong id="displayPhone"></strong>.</p>
+                <button type="button" id="backToPhoneBtn" class="link-btn" data-i18n="auth.change_phone">&larr; Change mobile number</button>
             </div>
 
-            <div class="form-group">
-                <label for="password">Password</label>
-                <input type="password" id="password" name="password" required placeholder="Enter your password" class="form-input">
-            </div>
+            <form id="otpForm" class="auth-form" novalidate>
+                <div class="form-group">
+                    <label for="citizenOtpInput" data-i18n="auth.otp_label">Enter 6-Digit OTP</label>
+                    <input type="text" id="citizenOtpInput" name="otp" maxlength="6" placeholder="6-digit OTP code" class="form-input text-center" required autocomplete="one-time-code">
+                    <div id="otpError" class="field-error"></div>
+                </div>
 
-            <button type="submit" class="btn btn-primary btn-block">Sign In &rarr;</button>
-        </form>
+                <button type="button" id="verifyOtpBtn" class="btn btn-success btn-block" data-i18n="auth.verify_otp">Verify &amp; Sign In &rarr;</button>
+            </form>
+        </div>
+
+        {% if demo_mode %}
+        <!-- Persona Quick Picker -->
+        <div id="demoPersonaPicker" class="demo-box mt-4"></div>
+        {% endif %}
 
         <div class="auth-footer">
-            <p>Don't have a citizen account? <a href="/auth/register">Register New Account</a></p>
-            <div class="demo-box">
-                <p><strong>Quick Hackathon Evaluation Login:</strong></p>
-                <a href="/auth/demo/citizen" class="demo-pill-link">Log In as Demo Citizen (Ravi Kumar)</a>
-            </div>
+            <p><span data-i18n="auth.no_account">Don't have a citizen account?</span> <a href="/register" data-i18n="auth.register_here">Register New Account</a></p>
             <div class="officer-link-text">
-                <a href="/auth/officer-login">Government Officer Login &rarr;</a>
+                <a href="/officer/login" data-i18n="nav.officer_portal">Government Officer Login &rarr;</a>
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block citizen_scripts %}
+<script type="module" src="/assets/js/pages/login.js"></script>
 {% endblock %}

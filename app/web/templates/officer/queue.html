@@ -1,98 +1,86 @@
 {% extends "officer/layout.html" %}
 
-{% block title %}Application Verification Queue{% endblock %}
-{% block officer_title %}Assigned Applications Verification Queue{% endblock %}
+{% block title %}Application Review Queue - JANASEVA AI{% endblock %}
+{% block officer_title %}Assigned Applications Review Queue{% endblock %}
 
 {% block content %}
-<div class="officer-queue-container">
-    <!-- Queue Filter & Search Toolbar -->
-    <div class="card-box queue-toolbar-box">
-        <form action="/officer/queue" method="GET" class="queue-filter-form">
-            <div class="search-input-wrap">
-                <span class="search-icon">🔍</span>
-                <input type="text" name="search" value="{{ search }}" placeholder="Search by tracking number, applicant name, or scheme..." class="form-input">
+<div class="officer-queue-container" data-page="officer_queue">
+    <!-- Queue Filter Toolbar -->
+    <div class="card-box queue-toolbar-box p-3 mb-4">
+        <div class="d-flex flex-wrap gap-3 align-items-center justify-content-between">
+            <div class="d-flex flex-wrap gap-3 align-items-center">
+                <div class="form-group">
+                    <label for="queueStatusFilter" style="font-weight: 600; font-size: 0.85rem; display: block; margin-bottom: 0.25rem;">Status Filter:</label>
+                    <select id="queueStatusFilter" class="form-select form-select-sm" style="min-width: 160px;">
+                        <option value="">All Statuses</option>
+                        <option value="OFFICER_REVIEW" selected>Officer Review</option>
+                        <option value="MISSING_DOCS">Missing Documents</option>
+                        <option value="APPROVED">Approved</option>
+                        <option value="REJECTED">Rejected</option>
+                        <option value="AUTO_APPROVED">Auto Approved</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="queueDomainFilter" style="font-weight: 600; font-size: 0.85rem; display: block; margin-bottom: 0.25rem;">Domain Filter:</label>
+                    <select id="queueDomainFilter" class="form-select form-select-sm" style="min-width: 150px;">
+                        <option value="">All Domains</option>
+                        <option value="welfare">Welfare</option>
+                        <option value="scholarship">Scholarship</option>
+                        <option value="shop">Commercial / Shop</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="queueSortFilter" style="font-weight: 600; font-size: 0.85rem; display: block; margin-bottom: 0.25rem;">Sort Order:</label>
+                    <select id="queueSortFilter" class="form-select form-select-sm" style="min-width: 140px;">
+                        <option value="oldest" selected>Oldest First</option>
+                        <option value="newest">Newest First</option>
+                        <option value="status">By Status</option>
+                    </select>
+                </div>
             </div>
 
-            <div class="status-filter-pills">
-                <a href="/officer/queue?status=ALL" class="pill-filter {% if status_filter == 'ALL' %}active{% endif %}">All</a>
-                <a href="/officer/queue?status=SUBMITTED" class="pill-filter {% if status_filter == 'SUBMITTED' %}active{% endif %}">New Submissions</a>
-                <a href="/officer/queue?status=UNDER_VERIFICATION" class="pill-filter {% if status_filter == 'UNDER_VERIFICATION' %}active{% endif %}">Under Verification</a>
-                <a href="/officer/queue?status=CORRECTION_REQUESTED" class="pill-filter {% if status_filter == 'CORRECTION_REQUESTED' %}active{% endif %}">Correction Requested</a>
-                <a href="/officer/queue?status=APPROVED" class="pill-filter {% if status_filter == 'APPROVED' %}active{% endif %}">Approved</a>
-                <a href="/officer/queue?status=REJECTED" class="pill-filter {% if status_filter == 'REJECTED' %}active{% endif %}">Rejected</a>
+            <div class="queue-refresh-btn-wrap" style="align-self: flex-end;">
+                <button type="button" id="queueRefreshBtn" class="btn btn-outline btn-sm">
+                    🔄 Refresh Queue
+                </button>
             </div>
-
-            <button type="submit" class="btn btn-sm btn-primary">Filter</button>
-        </form>
+        </div>
     </div>
 
     <!-- Applications Table -->
-    <div class="card-box" style="margin-top: 1.5rem;">
-        <div class="box-header">
-            <h3>Applications List ({{ applications|length }} records)</h3>
-        </div>
-
+    <div class="card-box p-3">
         <div class="table-responsive">
-            <table class="data-table">
+            <table class="data-table" style="width: 100%; border-collapse: collapse;">
                 <thead>
-                    <tr>
-                        <th>Tracking #</th>
-                        <th>Applicant Details</th>
-                        <th>Scheme</th>
-                        <th>Category</th>
-                        <th>Submission Date</th>
-                        <th>AI Pre-Score</th>
-                        <th>Status</th>
-                        <th>Actions</th>
+                    <tr style="border-bottom: 2px solid #e2e8f0; text-align: left;">
+                        <th style="padding: 0.75rem 0.5rem;">Reference #</th>
+                        <th style="padding: 0.75rem 0.5rem;">Domain / Scheme</th>
+                        <th style="padding: 0.75rem 0.5rem;">Submitted (IST)</th>
+                        <th style="padding: 0.75rem 0.5rem;">Status</th>
+                        <th style="padding: 0.75rem 0.5rem;">Scrutiny Summary</th>
+                        <th style="padding: 0.75rem 0.5rem; text-align: right;">Action</th>
                     </tr>
                 </thead>
-                <tbody>
-                    {% for a in applications %}
-                    <tr>
-                        <td>
-                            <strong class="tracking-code">{{ a.tracking_number }}</strong>
-                        </td>
-                        <td>
-                            <div class="applicant-cell">
-                                <strong>{{ a.applicant_name }}</strong>
-                                <small class="text-muted">📞 {{ a.applicant_phone }}</small>
-                            </div>
-                        </td>
-                        <td>{{ a.scheme_title }}</td>
-                        <td><span class="badge-cat-sm">{{ a.scheme_category }}</span></td>
-                        <td>{{ a.submitted_at[:10] }}</td>
-                        <td>
-                            <span class="ai-score-pill {% if a.ai_match_score >= 80 %}score-high{% else %}score-mid{% endif %}">
-                                🤖 {{ a.ai_match_score }}%
-                            </span>
-                        </td>
-                        <td>
-                            {% if a.status == 'APPROVED' %}
-                            <span class="status-pill status-approved">Approved</span>
-                            {% elif a.status == 'REJECTED' %}
-                            <span class="status-pill status-rejected">Rejected</span>
-                            {% elif a.status == 'CORRECTION_REQUESTED' %}
-                            <span class="status-pill status-correction">Correction Req.</span>
-                            {% elif a.status == 'UNDER_VERIFICATION' %}
-                            <span class="status-pill status-review">Under Verification</span>
-                            {% else %}
-                            <span class="status-pill status-pending">Submitted</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            <a href="/officer/review/{{ a.id }}" class="btn-sm btn-primary">Open Dossier &rarr;</a>
-                        </td>
-                    </tr>
-                    {% else %}
-                    <tr>
-                        <td colspan="8" class="text-center text-muted" style="padding: 2.5rem;">
-                            No applications match the selected criteria.
-                        </td>
-                    </tr>
-                    {% endfor %}
+                <tbody id="queueTableBody">
+                    <!-- Dynamically populated by officer_queue.js via /api/v1/officer/queue -->
                 </tbody>
             </table>
         </div>
+
+        <!-- Pagination Controls -->
+        <div class="pagination-bar d-flex justify-content-between align-items-center mt-3 pt-3 border-top" id="queuePaginationBar">
+            <span class="pagination-info text-muted" id="queuePaginationInfo" style="font-size: 0.88rem;">Showing 0 of 0</span>
+            <div class="pagination-buttons d-flex gap-2">
+                <button type="button" class="btn btn-outline btn-sm" id="queuePrevBtn" disabled>&larr; Previous</button>
+                <button type="button" class="btn btn-outline btn-sm" id="queueNextBtn" disabled>Next &rarr;</button>
+            </div>
+        </div>
     </div>
 </div>
+{% endblock %}
+
+{% block officer_scripts %}
+<script type="module" src="/assets/js/pages/officer_queue.js"></script>
 {% endblock %}
