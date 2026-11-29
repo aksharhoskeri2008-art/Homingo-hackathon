@@ -1,14 +1,15 @@
 from datetime import datetime, timezone
 import hmac
+import logging
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
-from app.core.rate_limit import global_rate_limiter, rate_limit
+from app.core.rate_limit import get_client_ip, global_rate_limiter, rate_limit
 from app.core.security import generate_officer_token, require_officer_key
 from app.db.session import get_db
 from app.models.entities import (
@@ -45,6 +46,8 @@ from app.services.healthcare_service import _appointment_to_schema
 from app.services.rule_engine import evaluate_eligibility
 from app.services.vault_service import get_citizen_vault
 
+logger = logging.getLogger(__name__)
+
 auth_router = APIRouter(
     prefix="/api/v1/officer",
     tags=["officer"],
@@ -56,12 +59,10 @@ auth_router = APIRouter(
     response_model=OfficerLoginResponse,
     summary="Authenticate officer session using name and password",
     tags=["officer"],
-    dependencies=[
-        Depends(rate_limit("login_ip", 5, 60, "ip")),
-    ],
     responses=make_error_responses(400, 401, 422, 429),
 )
 async def officer_login(
+    request: Request,
     payload: OfficerLoginRequest,
 ) -> OfficerLoginResponse:
     """Authenticate government officer using name and password.
@@ -69,34 +70,60 @@ async def officer_login(
     Never exposes the static officer key. Returns HMAC bearer token with role claim.
     """
     settings = get_settings()
-    lockout_key = f"officer:{payload.name}"
+    client_ip = get_client_ip(request, trust_proxy=settings.TRUST_PROXY)
+    request_id = getattr(request.state, "request_id", None) or request.headers.get("x-request-id", "unknown")
 
-    # 1. Check if officer account is currently locked out
-    remaining_lock = global_rate_limiter.check_phone_lockout(lockout_key)
-    if remaining_lock is not None:
+    # 1. Check if officer login is globally in cooldown (20 failures in 10m locks for 2m)
+    remaining_global = global_rate_limiter.check_officer_global_cooldown()
+    if remaining_global is not None:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Too many failed login attempts. Account temporarily locked for {remaining_lock} seconds.",
-            headers={"Retry-After": str(remaining_lock)},
+            detail=f"Officer login is temporarily in cool-down due to excessive failed attempts. Please retry after {remaining_global} seconds.",
+            headers={"Retry-After": str(remaining_global)},
         )
 
-    # 2. Verify password in constant time
-    is_valid = hmac.compare_digest(payload.password, settings.OFFICER_PASSWORD)
-    if not is_valid:
-        lock_seconds = global_rate_limiter.record_failed_login(lockout_key)
-        if lock_seconds is not None:
+    # 2. Check if client IP is currently locked out (5 failures per IP in 10m locks for 5m)
+    remaining_ip = global_rate_limiter.check_officer_ip_lockout(client_ip)
+    if remaining_ip is not None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many failed login attempts from this IP. Please retry after {remaining_ip} seconds.",
+            headers={"Retry-After": str(remaining_ip)},
+        )
+
+    # 3. Constant-time comparison for password verification
+    # Timing protection: Always execute hmac.compare_digest against OFFICER_PASSWORD to ensure
+    # execution duration does not differ between unknown-name and incorrect-password cases.
+    is_valid_pwd = hmac.compare_digest(payload.password, settings.OFFICER_PASSWORD)
+
+    if not is_valid_pwd:
+        ip_lock, global_lock = global_rate_limiter.record_failed_officer_login(client_ip)
+        # Log failure with IP and request ID, but NEVER the submitted password
+        logger.warning(
+            "Failed officer login attempt: ip='%s', request_id='%s', name='%s'",
+            client_ip,
+            request_id,
+            payload.name,
+        )
+        if global_lock is not None:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=f"Too many failed login attempts. Account temporarily locked for {lock_seconds} seconds.",
-                headers={"Retry-After": str(lock_seconds)},
+                detail=f"Officer login is temporarily in cool-down due to excessive failed attempts. Please retry after {global_lock} seconds.",
+                headers={"Retry-After": str(global_lock)},
+            )
+        if ip_lock is not None:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Too many failed login attempts from this IP. Please retry after {ip_lock} seconds.",
+                headers={"Retry-After": str(ip_lock)},
             )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid officer credentials",
         )
 
-    # 3. Successful login: clear lockout tracking and return token
-    global_rate_limiter.record_successful_login(lockout_key)
+    # 4. Successful login: reset only the client IP counter (global counter is NOT reset)
+    global_rate_limiter.record_successful_officer_login(client_ip)
     token, expires_at = generate_officer_token(payload.name)
     return OfficerLoginResponse(
         token=token,

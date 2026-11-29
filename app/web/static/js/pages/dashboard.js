@@ -3,30 +3,7 @@ import { apiFetch, getSession } from '../api.js';
 import { createStatusBadgeElement, formatDateIST } from '../format.js';
 import { renderErrorPanel, showLoading, hideLoading } from '../ui.js';
 import { getLang } from '../i18n.js';
-
-let schemeMeta = null;
-
-async function loadSchemeMeta() {
-    if (schemeMeta) return schemeMeta;
-    try {
-        const res = await fetch('/assets/data/scheme_meta.json');
-        if (res.ok) {
-            schemeMeta = await res.json();
-        }
-    } catch {
-        schemeMeta = {};
-    }
-    return schemeMeta || {};
-}
-
-function getLocalizedSchemeTitle(code, lang) {
-    if (schemeMeta && schemeMeta[code]) {
-        const meta = schemeMeta[code];
-        if (meta.title && meta.title[lang]) return meta.title[lang];
-        if (meta.title && meta.title.en) return meta.title.en;
-    }
-    return code;
-}
+import { loadSchemeMeta, schemeTitle } from '../scheme_meta.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
     const session = getSession();
@@ -183,8 +160,8 @@ async function loadDashboardData(citizenId, lang, container, recentAppsContainer
                     const metaSub = document.createElement('div');
                     metaSub.className = 'text-muted';
                     metaSub.style.fontSize = '0.85rem';
-                    const schemeTitle = getLocalizedSchemeTitle(app.scheme_code, lang);
-                    metaSub.textContent = `${schemeTitle} • Submitted on ${formatDateIST(app.created_at)}`;
+                    const sTitle = schemeTitle(app.scheme_code, lang);
+                    metaSub.textContent = `${sTitle} • Submitted on ${formatDateIST(app.created_at)}`;
 
                     leftInfo.appendChild(refStrong);
                     leftInfo.appendChild(metaSub);

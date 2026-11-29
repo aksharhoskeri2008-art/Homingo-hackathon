@@ -3,11 +3,11 @@ import { apiFetch, getSession, idempotencyKey } from '../api.js';
 import { renderStatusBadge } from '../format.js';
 import { renderErrorPanel, showLoading, hideLoading } from '../ui.js';
 import { getLang, t } from '../i18n.js';
+import { loadSchemeMeta, schemeTitle, schemeDescription } from '../scheme_meta.js';
 
 let allShopSchemes = [];
 let activeScheme = null;
 let verifiedDocTypes = new Set();
-let schemeMeta = {};
 
 document.addEventListener('DOMContentLoaded', async () => {
     const session = getSession();
@@ -22,31 +22,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadSchemeMeta();
     await loadInitialData(citizenId, lang);
 });
-
-async function loadSchemeMeta() {
-    try {
-        const res = await fetch('/assets/data/scheme_meta.json');
-        if (res.ok) {
-            schemeMeta = await res.json();
-        }
-    } catch {
-        schemeMeta = {};
-    }
-}
-
-function getLocalizedSchemeTitle(code, lang) {
-    if (schemeMeta[code] && schemeMeta[code].title) {
-        return schemeMeta[code].title[lang] || schemeMeta[code].title.en || code;
-    }
-    return code;
-}
-
-function getLocalizedSchemeDesc(code, lang) {
-    if (schemeMeta[code] && schemeMeta[code].short_description) {
-        return schemeMeta[code].short_description[lang] || schemeMeta[code].short_description.en || '';
-    }
-    return '';
-}
 
 async function loadInitialData(citizenId, lang) {
     const schemesList = document.getElementById('shopSchemesList');
@@ -117,7 +92,7 @@ function renderSchemeCards(citizenId, lang) {
         label.style.fontWeight = '700';
         label.style.fontSize = '1.05rem';
         label.style.cursor = 'pointer';
-        label.textContent = getLocalizedSchemeTitle(scheme.code, lang);
+        label.textContent = schemeTitle(scheme, lang);
 
         radioRow.appendChild(radio);
         radioRow.appendChild(label);
@@ -126,7 +101,7 @@ function renderSchemeCards(citizenId, lang) {
         const descP = document.createElement('p');
         descP.className = 'text-muted m-0';
         descP.style.fontSize = '0.85rem';
-        descP.textContent = getLocalizedSchemeDesc(scheme.code, lang) || scheme.name;
+        descP.textContent = schemeDescription(scheme, lang) || scheme.name;
         item.appendChild(descP);
 
         item.addEventListener('click', () => {

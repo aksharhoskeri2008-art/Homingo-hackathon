@@ -3,6 +3,13 @@ import { apiFetch, getSession } from '../api.js';
 import { getLanguage, t } from '../i18n.js';
 import { renderStatusBadge } from '../format.js';
 import { renderErrorPanel, showLoading, hideLoading, showToast, showConfirm } from '../ui.js';
+import {
+    loadSchemeMeta,
+    schemeTitle,
+    schemeDescription,
+    schemeBenefits,
+    schemeCategory,
+} from '../scheme_meta.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
     const detailContainer = document.getElementById('schemeDetailContainer');
@@ -15,28 +22,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const isCitizen = session && session.role === 'citizen';
 
     let scheme = null;
-    let schemeMeta = {};
     let verifiedDocTypes = new Set();
 
     // 1. Load Localized Metadata
-    try {
-        const metaRes = await fetch('/assets/data/scheme_meta.json');
-        if (metaRes.ok) schemeMeta = await metaRes.json();
-    } catch {
-        schemeMeta = {};
-    }
-
-    function getMeta(schemeCode) {
-        const lang = getLanguage();
-        const entry = schemeMeta[schemeCode];
-        if (!entry) return null;
-        return {
-            title: entry.title?.[lang] || entry.title?.en,
-            description: entry.short_description?.[lang] || entry.short_description?.en,
-            benefits: entry.benefits?.[lang] || entry.benefits?.en,
-            category: entry.category?.[lang] || entry.category?.en,
-        };
-    }
+    await loadSchemeMeta();
 
     // 2. Load Citizen Vault if authenticated
     async function loadVault() {
@@ -80,7 +69,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function renderSchemeView() {
         detailContainer.innerHTML = '';
-        const meta = getMeta(scheme.code);
+        const lang = getLanguage();
 
         // Header Card
         const headerCard = document.createElement('div');
@@ -91,7 +80,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const catBadge = document.createElement('span');
         catBadge.className = 'cat-badge';
-        catBadge.textContent = (meta?.category || scheme.domain || 'Welfare').toUpperCase();
+        catBadge.textContent = schemeCategory(scheme, lang).toUpperCase();
 
         const codeBadge = document.createElement('code');
         codeBadge.className = 'scheme-code-badge';
@@ -103,15 +92,16 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const title = document.createElement('h1');
         title.className = 'scheme-title mb-2';
-        title.textContent = meta?.title || scheme.name || scheme.code;
+        title.textContent = schemeTitle(scheme, lang);
         headerCard.appendChild(title);
 
         const desc = document.createElement('p');
         desc.className = 'scheme-desc text-muted mb-4';
-        desc.textContent = meta?.description || scheme.description || '';
+        desc.textContent = schemeDescription(scheme, lang);
         headerCard.appendChild(desc);
 
-        if (meta?.benefits || scheme.benefits) {
+        const benefitsText = schemeBenefits(scheme, lang);
+        if (benefitsText) {
             const benBox = document.createElement('div');
             benBox.className = 'scheme-benefit-box p-3 bg-light rounded mb-3';
             const benTitle = document.createElement('strong');
@@ -119,7 +109,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             benTitle.textContent = 'Statutory Program Benefits:';
             const benText = document.createElement('p');
             benText.className = 'mb-0';
-            benText.textContent = meta?.benefits || scheme.benefits;
+            benText.textContent = benefitsText;
             benBox.appendChild(benTitle);
             benBox.appendChild(benText);
             headerCard.appendChild(benBox);
@@ -507,6 +497,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         panel.appendChild(ctaWrap);
         container.appendChild(panel);
     }
+
+    window.addEventListener('languagechange', () => {
+        if (scheme) {
+            renderSchemeView();
+        }
+    });
 
     await loadSchemeData();
 });

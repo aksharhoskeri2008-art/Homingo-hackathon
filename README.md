@@ -118,7 +118,7 @@ python -m pytest tests/test_officer_pages.py -v
 
 ### 4. Full Pytest Test Suite
 ```bash
-# Run all unit, integration, and security tests (270+ tests with zero warnings)
+# Run all unit, integration, and security tests (280+ tests with zero warnings)
 python -m pytest -q
 ```
 
@@ -126,6 +126,33 @@ python -m pytest -q
 ```bash
 python -m scripts.export_openapi
 ```
+
+### 6. Production Packaging (`scripts/package.ps1`)
+Packages the backend into a clean distribution archive:
+- Writes `Homingo_backend.zip` to the **parent directory** (`../Homingo_backend.zip`), ensuring no nested archives inside the workspace.
+- Enforces strict exclusions: `.venv`, `.git`, `.env*`, `*.db`, `*.wav`, `*.mp3`, `*.m4a`, `*.zip`, and bytecode/pytest caches.
+- Verifies that no `.env` files are leaked and asserts that the archive is well below 20 MB (typically ~0.5 MB).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/package.ps1
+```
+
+---
+
+## Security & Access Control
+
+1. **Officer Login & Brute-Force Lockout (`/api/v1/officer/login`)**:
+   - Strict username validation: 2–40 chars, pattern `^[A-Za-z0-9 .'-]{2,40}$`, colons strictly forbidden (to prevent token claim injection), whitespace collapsed. Invalid names return `422`.
+   - Side-channel timing protection: `hmac.compare_digest` is always evaluated against `OFFICER_PASSWORD` even for unknown officer names.
+   - Dual-tier lockout keyed by client IP (honoring `TRUST_PROXY`):
+     - **5 failed attempts** from an IP within 10 minutes locks that IP for 5 minutes (`429 Too Many Requests` + `Retry-After`).
+     - **20 failed attempts** globally within 10 minutes triggers a 2-minute system-wide cool-down.
+     - Successful login clears only the per-IP failure counter. Submitted passwords are never logged.
+
+2. **WebSocket Gateway Origin Protection (`/api/v1/voice/ws`)**:
+   - In production (`DEMO_MODE=false`), the WebSocket server permits connections matching the request `Host` header (same-origin, e.g. the Web UI on port 8000) or explicit entries in `WS_ALLOWED_ORIGINS`.
+   - Foreign or unauthorized origins are rejected immediately with WebSocket closure code `4403` prior to handshake acceptance or authentication.
+   - Since the Web UI is served same-origin on port 8000, zero custom CORS or WebSocket configuration is required for standard deployment.
 
 ---
 
@@ -142,5 +169,7 @@ python -m scripts.export_openapi
 | `CITIZEN_TOKEN_SECRET` | `gov-ai-citizen-jwt-secret-key-321` | HMAC secret for issuing and verifying `X-Citizen-Token` session tokens. |
 | `RATE_LIMIT_ENABLED` | `true` | Enables sliding window rate limiting and brute-force lockout. |
 | `ALLOWED_ORIGINS` | `["http://localhost:8000", ...]` | CORS origins permitted to access API endpoints. |
+| `WS_ALLOWED_ORIGINS` | `["http://localhost:8000", ...]` | WebSocket origins permitted in non-demo mode (same-origin Host is also accepted). |
+| `TRUST_PROXY` | `true` | When `true`, parses `X-Forwarded-For` for client IP rate limiting behind reverse proxies. |
 | `GEMINI_API_KEY` | `""` | Google Gemini API key for live document vision extraction and agent loop. |
 | `SARVAM_API_KEY` | `""` | Sarvam AI API subscription key for Indian speech-to-text and text-to-speech. |

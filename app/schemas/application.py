@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+import re
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -217,9 +218,30 @@ class OfficerStatsOut(BaseModel):
     )
 
 
+OFFICER_NAME_REGEX = re.compile(r"^[A-Za-z0-9 .'-]{2,40}$")
+
+
 class OfficerLoginRequest(BaseModel):
-    name: str = Field(..., min_length=1, max_length=100, description="Officer name / identifier", examples=["Officer Raman"])
+    name: str = Field(..., description="Officer name / identifier", examples=["Officer K. Raman"])
     password: str = Field(..., min_length=1, max_length=200, description="Officer password", examples=["securepassword123"])
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def validate_and_clean_name(cls, v: Any) -> str:
+        if not isinstance(v, str):
+            raise ValueError("Officer name must be a string")
+        # Trim leading and trailing whitespace
+        trimmed = v.strip()
+        # Collapse internal multiple spaces
+        collapsed = re.sub(r"\s+", " ", trimmed)
+        # Check no colon explicitly
+        if ":" in collapsed:
+            raise ValueError("Officer name cannot contain colons (':')")
+        if not OFFICER_NAME_REGEX.fullmatch(collapsed):
+            raise ValueError(
+                "Officer name must be 2 to 40 characters and contain only letters, digits, spaces, dots, apostrophes, and hyphens"
+            )
+        return collapsed
 
 
 class OfficerLoginResponse(BaseModel):

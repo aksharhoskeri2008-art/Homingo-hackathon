@@ -2,6 +2,7 @@
 import { apiFetch, getSession, idempotencyKey } from '../api.js';
 import { getLanguage, t } from '../i18n.js';
 import { renderErrorPanel, showLoading, hideLoading, showToast, showConfirm } from '../ui.js';
+import { loadSchemeMeta, schemeTitle, schemeCategory } from '../scheme_meta.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
     const session = getSession();
@@ -18,27 +19,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!code || !formContainer) return;
 
     let scheme = null;
-    let schemeMeta = {};
     let citizenVault = null;
 
-    try {
-        const metaRes = await fetch('/assets/data/scheme_meta.json');
-        if (metaRes.ok) schemeMeta = await metaRes.json();
-    } catch {
-        schemeMeta = {};
-    }
-
-    function getMeta(schemeCode) {
-        const lang = getLanguage();
-        const entry = schemeMeta[schemeCode];
-        if (!entry) return null;
-        return {
-            title: entry.title?.[lang] || entry.title?.en,
-            description: entry.short_description?.[lang] || entry.short_description?.en,
-            benefits: entry.benefits?.[lang] || entry.benefits?.en,
-            category: entry.category?.[lang] || entry.category?.en,
-        };
-    }
+    await loadSchemeMeta();
 
     async function loadApplicationView() {
         showLoading(formContainer, 'Loading scheme application data and vault records...');
@@ -69,7 +52,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function renderReviewAndApplyForm() {
         formContainer.innerHTML = '';
-        const meta = getMeta(scheme.code);
+        const lang = getLanguage();
 
         // Header
         const header = document.createElement('div');
@@ -77,11 +60,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const badge = document.createElement('span');
         badge.className = 'cat-badge mb-2 d-inline-block';
-        badge.textContent = (meta?.category || scheme.domain || 'Welfare').toUpperCase();
+        badge.textContent = schemeCategory(scheme, lang).toUpperCase();
 
         const title = document.createElement('h2');
         title.className = 'mb-1';
-        title.textContent = `Application Review: ${meta?.title || scheme.name || scheme.code}`;
+        title.textContent = `Application Review: ${schemeTitle(scheme, lang)}`;
 
         const sub = document.createElement('p');
         sub.className = 'text-muted';

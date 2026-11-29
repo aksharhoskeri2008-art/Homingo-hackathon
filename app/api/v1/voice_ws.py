@@ -7,6 +7,7 @@ import json
 import logging
 import time
 from typing import Optional
+from urllib.parse import urlparse
 import uuid
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
@@ -28,6 +29,19 @@ from app.voice.vad import VADEventType
 
 logger = logging.getLogger(__name__)
 
+def is_same_origin(origin: Optional[str], host_header: Optional[str]) -> bool:
+    """Check if origin host:port matches the request Host header (same-origin)."""
+    if not origin or not host_header:
+        return False
+    try:
+        parsed = urlparse(origin)
+        origin_netloc = parsed.netloc.lower()
+        host = host_header.strip().lower()
+        return bool(origin_netloc and origin_netloc == host)
+    except Exception:
+        return False
+
+
 router = APIRouter(prefix="/api/v1/voice", tags=["Voice Realtime"])
 
 
@@ -36,12 +50,19 @@ async def voice_websocket(websocket: WebSocket) -> None:
     """Real-time bidirectional voice assistant WebSocket endpoint."""
     settings = get_settings()
 
-    # Rule 0: Reject disallowed WebSocket origin when DEMO_MODE is False
+    # Rule 0: When DEMO_MODE is False, reject any Origin that is neither same-origin
+    # (matching request's Host header) nor listed in WS_ALLOWED_ORIGINS with code 4403 before auth.
     origin = websocket.headers.get("origin")
-    if not settings.DEMO_MODE and origin:
+    if not settings.DEMO_MODE:
+        host = websocket.headers.get("host")
         allowed_ws = settings.get_ws_allowed_origins()
-        if origin not in allowed_ws:
-            logger.warning("Voice WS: refused origin '%s' (not in WS_ALLOWED_ORIGINS)", origin)
+        is_allowed = is_same_origin(origin, host) or (bool(origin) and origin in allowed_ws)
+        if not is_allowed:
+            logger.warning(
+                "Voice WS: refused origin '%s' with Host '%s' (not same-origin and not in WS_ALLOWED_ORIGINS)",
+                origin,
+                host,
+            )
             await websocket.close(code=4403)
             return
 

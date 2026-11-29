@@ -19,6 +19,10 @@ The `session_id` provided during client authentication (or auto-assigned as a UU
 `ws://<host>:<port>/api/v1/voice/ws` (or `wss://`)
 
 ### Security Rules
+- **Origin Validation (Non-Demo Mode)**: When `DEMO_MODE=false`, connections must originate from either:
+  1. A same-origin client (where `Origin` netloc matches the request `Host` header, e.g. the same-origin Web UI on port 8000), or
+  2. An origin explicitly listed in `WS_ALLOWED_ORIGINS`.
+  Any foreign or unauthorized origin is immediately rejected and closed with code `4403` before handshake acceptance or authentication.
 - **No Query Tokens**: Tokens passed in the URL or query string (e.g. `?token=...`) are strictly prohibited and immediately rejected with closure code `4401`.
 - **First-Message Authentication**: The first message sent by the client must be a JSON text frame containing the citizen token.
 - **Auth Timeout**: Authentication must complete within **5 seconds** of connection establishment. If no valid auth message is received within 5 seconds, the server closes the connection with code `4408`.

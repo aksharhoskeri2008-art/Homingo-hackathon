@@ -3,6 +3,7 @@ import { apiFetch, getSession } from '../api.js';
 import { renderStatusBadge, formatDateTimeIST } from '../format.js';
 import { getLanguage } from '../i18n.js';
 import { renderErrorPanel, showLoading, hideLoading } from '../ui.js';
+import { loadSchemeMeta, schemeTitle } from '../scheme_meta.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
     const session = getSession();
@@ -19,18 +20,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (!listContainer) return;
 
-    let schemeMeta = {};
-    try {
-        const metaRes = await fetch('/assets/data/scheme_meta.json');
-        if (metaRes.ok) schemeMeta = await metaRes.json();
-    } catch {
-        schemeMeta = {};
-    }
-
-    function getSchemeTitle(code) {
-        const lang = getLanguage();
-        return schemeMeta[code]?.title?.[lang] || schemeMeta[code]?.title?.en || code;
-    }
+    await loadSchemeMeta();
 
     const LIMIT = 10;
     let currentOffset = 0;
@@ -95,7 +85,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 const title = document.createElement('h4');
                 title.className = 'mb-1';
-                title.textContent = getSchemeTitle(app.scheme_code);
+                title.textContent = schemeTitle(app.scheme_code);
 
                 const meta = document.createElement('p');
                 meta.className = 'text-muted small mb-0';

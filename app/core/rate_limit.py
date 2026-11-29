@@ -41,6 +41,14 @@ class RateLimiter:
         self._failed_logins: dict[str, list[float]] = defaultdict(list)
         # Phone lockout expiry: phone -> locked_until timestamp
         self._phone_lockouts: dict[str, float] = {}
+        # Officer IP lockout tracking: ip -> list of failed attempt timestamps (10m window)
+        self._failed_officer_logins_ip: dict[str, list[float]] = defaultdict(list)
+        # Officer IP lockout expiry: ip -> locked_until timestamp (5m lock)
+        self._officer_ip_lockouts: dict[str, float] = {}
+        # Officer global failed attempts: list of timestamps (10m window)
+        self._failed_officer_logins_global: list[float] = []
+        # Officer global cool-down expiry: locked_until timestamp (2m cooldown)
+        self._officer_global_cooldown_until: float = 0.0
         self._last_cleanup: float = self._time_func()
         self._max_keys: int = 50000
 
@@ -57,6 +65,10 @@ class RateLimiter:
             self._buckets.clear()
             self._failed_logins.clear()
             self._phone_lockouts.clear()
+            self._failed_officer_logins_ip.clear()
+            self._officer_ip_lockouts.clear()
+            self._failed_officer_logins_global.clear()
+            self._officer_global_cooldown_until = 0.0
             self._last_cleanup = self._time_func()
 
     def _cleanup_stale_keys_locked(self, now: float) -> None:
@@ -89,6 +101,25 @@ class RateLimiter:
                 self._failed_logins[p] = valid_attempts
         for p in stale_failed:
             self._failed_logins.pop(p, None)
+
+        # Cleanup expired officer IP lockouts and old failed attempts
+        expired_officer_ips = [ip for ip, until in self._officer_ip_lockouts.items() if now >= until]
+        for ip in expired_officer_ips:
+            self._officer_ip_lockouts.pop(ip, None)
+
+        stale_officer_ips = []
+        for ip, attempts in self._failed_officer_logins_ip.items():
+            valid_attempts = [t for t in attempts if now - t < 600.0]
+            if not valid_attempts:
+                stale_officer_ips.append(ip)
+            else:
+                self._failed_officer_logins_ip[ip] = valid_attempts
+        for ip in stale_officer_ips:
+            self._failed_officer_logins_ip.pop(ip, None)
+
+        self._failed_officer_logins_global = [t for t in self._failed_officer_logins_global if now - t < 600.0]
+        if now >= self._officer_global_cooldown_until:
+            self._officer_global_cooldown_until = 0.0
 
     def check_and_record(
         self,
@@ -159,6 +190,73 @@ class RateLimiter:
         with self._lock:
             self._failed_logins.pop(phone, None)
             self._phone_lockouts.pop(phone, None)
+
+    def check_officer_global_cooldown(self) -> Optional[int]:
+        """Check if officer login is globally in cooldown (20 failures in 10m locks for 2m).
+
+        Returns remaining seconds if active, else None.
+        """
+        now = self.get_time()
+        with self._lock:
+            if now < self._officer_global_cooldown_until:
+                return max(1, int(self._officer_global_cooldown_until - now + 0.999))
+            self._officer_global_cooldown_until = 0.0
+            return None
+
+    def check_officer_ip_lockout(self, client_ip: str) -> Optional[int]:
+        """Check if client IP is locked for officer login (5 failures in 10m locks for 5m).
+
+        Returns remaining seconds if active, else None.
+        """
+        now = self.get_time()
+        with self._lock:
+            locked_until = self._officer_ip_lockouts.get(client_ip, 0.0)
+            if now < locked_until:
+                return max(1, int(locked_until - now + 0.999))
+            self._officer_ip_lockouts.pop(client_ip, None)
+            return None
+
+    def record_failed_officer_login(self, client_ip: str) -> tuple[Optional[int], Optional[int]]:
+        """Record a failed officer login attempt for client_ip.
+
+        Returns (ip_lock_seconds, global_cooldown_seconds).
+        - 5 failures per IP in 10 minutes lock that IP for 5 minutes (300s).
+        - 20 failures globally in 10 minutes put officer login in 2-minute (120s) cool-down.
+        """
+        now = self.get_time()
+        with self._lock:
+            # 1. Update IP tracking (10m window)
+            ip_attempts = [t for t in self._failed_officer_logins_ip[client_ip] if now - t < 600.0]
+            ip_attempts.append(now)
+            self._failed_officer_logins_ip[client_ip] = ip_attempts
+
+            ip_lock_seconds: Optional[int] = None
+            if len(ip_attempts) >= 5:
+                ip_lock_seconds = 300  # 5 minutes
+                self._officer_ip_lockouts[client_ip] = now + float(ip_lock_seconds)
+                self._failed_officer_logins_ip[client_ip] = []
+
+            # 2. Update global tracking (10m window)
+            global_attempts = [t for t in self._failed_officer_logins_global if now - t < 600.0]
+            global_attempts.append(now)
+            self._failed_officer_logins_global = global_attempts
+
+            global_cooldown_seconds: Optional[int] = None
+            if len(global_attempts) >= 20:
+                global_cooldown_seconds = 120  # 2 minutes
+                self._officer_global_cooldown_until = now + float(global_cooldown_seconds)
+                self._failed_officer_logins_global = []
+
+            return ip_lock_seconds, global_cooldown_seconds
+
+    def record_successful_officer_login(self, client_ip: str) -> None:
+        """Clear failed attempts and lockout for this client IP only upon successful login.
+
+        Global failed counter is not reset.
+        """
+        with self._lock:
+            self._failed_officer_logins_ip.pop(client_ip, None)
+            self._officer_ip_lockouts.pop(client_ip, None)
 
 
 # Global singleton rate limiter

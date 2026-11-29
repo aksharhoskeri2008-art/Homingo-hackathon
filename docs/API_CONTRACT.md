@@ -64,6 +64,15 @@ If missing, invalid, expired, or if a citizen token is presented, the API return
   "password": "dev-officer-password"
 }
 ```
+- **Validation Rules**:
+  - `name`: Must be 2 to 40 characters matching `^[A-Za-z0-9 .'-]{2,40}$`. Colons (`:`) and illegal punctuation are forbidden. Leading/trailing whitespace is stripped and internal whitespace is collapsed to single spaces. Invalid names return `422 Unprocessable Entity`.
+  - `password`: Must be non-empty string (minimum 12 characters enforced in non-demo mode). Constant-time `hmac.compare_digest` is always evaluated to prevent side-channel timing leaks.
+- **Brute-Force & Lockout Policy**:
+  - Lockout tracks client IP (honoring `TRUST_PROXY` via `X-Forwarded-For`) to prevent attackers from bypassing lockouts by rotating usernames.
+  - **Per-IP Lockout**: 5 failed login attempts from an IP within 10 minutes locks that IP for 5 minutes (300s). Returns `429 Too Many Requests` with `Retry-After`.
+  - **Global Cooldown**: 20 failed login attempts across all IPs within 10 minutes triggers a 2-minute (120s) system-wide cool-down. Returns `429 Too Many Requests` with `Retry-After`.
+  - **Success Reset**: A successful login clears the failed attempt count for that client IP only.
+  - **Audit Logging**: Failed attempts log the client IP, request ID, and sanitized name; submitted passwords are never logged under any circumstances.
 - **Response** (`200 OK`):
 ```json
 {
@@ -72,7 +81,7 @@ If missing, invalid, expired, or if a citizen token is presented, the API return
   "officer": "Officer K. Raman"
 }
 ```
-- **Errors**: `400` / `422` (validation), `401` (invalid credentials), `429` (too many failed attempts lockout).
+- **Errors**: `400` / `422` (validation), `401` (invalid credentials), `429` (per-IP lockout or global cooldown).
 
 ---
 

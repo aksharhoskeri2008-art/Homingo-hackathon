@@ -2715,10 +2715,8 @@
           "name": {
             "description": "Officer name / identifier",
             "examples": [
-              "Officer Raman"
+              "Officer K. Raman"
             ],
-            "maxLength": 100,
-            "minLength": 1,
             "title": "Name",
             "type": "string"
           },

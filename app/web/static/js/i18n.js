@@ -348,6 +348,9 @@ export function setLanguage(lang) {
         document.documentElement.lang = lang;
     }
     applyTranslations();
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('languagechange', { detail: { lang } }));
+    }
 }
 
 /**
