@@ -48,9 +48,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (otpInput) otpInput.focus();
                 showToast('OTP sent to ' + currentPhone, 'info');
             } catch (err) {
-                if (err.status === 404) {
-                    phoneError.innerHTML = 'Phone number not registered. <a href="/register">Create an account here</a>.';
-                } else if (err.status === 429) {
+                if (err.status === 429) {
                     phoneError.textContent = err.message || 'Account temporarily locked due to too many attempts.';
                 } else {
                     phoneError.textContent = err.message || 'Failed to send OTP. Please check your number.';
@@ -85,17 +83,18 @@ document.addEventListener('DOMContentLoaded', async () => {
                     role: 'citizen',
                     token: res.token,
                     citizen_id: res.citizen_id,
-                    name: res.name,
-                    phone: res.phone,
-                    lang: getLanguage(),
+                    name: res.name || null,
+                    phone: res.phone || null,
+                    lang: res.preferred_lang || getLanguage(),
                     exp: res.expires_at,
                 });
 
-                showToast('Welcome, ' + res.name + '!', 'success');
+                const welcomeMsg = res.name ? `Welcome, ${res.name}!` : 'Welcome!';
+                showToast(welcomeMsg, 'success');
                 window.location.href = '/dashboard';
             } catch (err) {
                 if (err.status === 401) {
-                    otpError.textContent = 'Invalid OTP code. Please try again.';
+                    otpError.innerHTML = 'Invalid phone number or OTP. New here? <a href="/register">Register</a>';
                 } else if (err.status === 429) {
                     otpError.textContent = err.message || 'Too many attempts. Account locked.';
                 } else {
@@ -148,15 +147,47 @@ document.addEventListener('DOMContentLoaded', async () => {
                     card.appendChild(roleEl);
 
                     card.addEventListener('click', async () => {
-                        if (phoneInput) {
-                            phoneInput.value = p.phone;
-                            requestOtpBtn.click();
-                            setTimeout(() => {
-                                if (otpInput) {
-                                    otpInput.value = '123456';
-                                    verifyOtpBtn.click();
+                        clearErrors();
+                        if (phoneInput) phoneInput.value = p.phone;
+                        currentPhone = p.phone;
+                        try {
+                            await apiFetch('/api/v1/auth/otp/request', {
+                                method: 'POST',
+                                body: { phone: p.phone },
+                            });
+                            if (displayPhone) displayPhone.textContent = currentPhone;
+                            stepPhone.style.display = 'none';
+                            stepOtp.style.display = 'block';
+                            if (otpInput) otpInput.value = '123456';
+
+                            const res = await apiFetch('/api/v1/auth/otp/verify', {
+                                method: 'POST',
+                                body: { phone: currentPhone, otp: '123456' },
+                            });
+
+                            setSession({
+                                role: 'citizen',
+                                token: res.token,
+                                citizen_id: res.citizen_id,
+                                name: res.name || null,
+                                phone: res.phone || null,
+                                lang: res.preferred_lang || getLanguage(),
+                                exp: res.expires_at,
+                            });
+
+                            const welcomeMsg = res.name ? `Welcome, ${res.name}!` : 'Welcome!';
+                            showToast(welcomeMsg, 'success');
+                            window.location.href = '/dashboard';
+                        } catch (err) {
+                            if (err.status === 401) {
+                                if (otpError) {
+                                    otpError.innerHTML = 'Invalid phone number or OTP. New here? <a href="/register">Register</a>';
+                                } else if (phoneError) {
+                                    phoneError.innerHTML = 'Invalid phone number or OTP. New here? <a href="/register">Register</a>';
                                 }
-                            }, 500);
+                            } else {
+                                if (phoneError) phoneError.textContent = err.message || 'Login failed.';
+                            }
                         }
                     });
 

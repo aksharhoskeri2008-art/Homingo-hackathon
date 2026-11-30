@@ -3,6 +3,15 @@ import { apiFetch, getSession } from '../api.js';
 import { formatDateTimeIST } from '../format.js';
 import { renderErrorPanel, showLoading, hideLoading } from '../ui.js';
 import { pollNotificationCount } from '../citizen.js';
+import { t } from '../i18n.js';
+
+function getNotificationHeading(type) {
+    if (!type) return t('notif.title_default');
+    const key = `notif.type.${type.toUpperCase()}`;
+    const translated = t(key);
+    if (translated && translated !== key) return translated;
+    return type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
 
 let currentFilter = 'all';
 let allNotifications = [];
@@ -87,7 +96,7 @@ function renderList(container, citizenId) {
         typeBadge.textContent = (n.type || 'NOTIFICATION').replace(/_/g, ' ');
 
         const titleSpan = document.createElement('strong');
-        titleSpan.textContent = n.title || 'Application Update';
+        titleSpan.textContent = getNotificationHeading(n.type);
 
         titleWrapper.appendChild(typeBadge);
         titleWrapper.appendChild(titleSpan);

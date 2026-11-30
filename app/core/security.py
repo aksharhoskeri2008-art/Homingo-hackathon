@@ -14,7 +14,8 @@ from app.db.session import get_db
 from app.models.entities import Citizen
 
 
-def generate_citizen_token(citizen_id: int) -> str:
+def generate_citizen_token_with_expiry(citizen_id: int) -> tuple[str, str]:
+    """Generate HMAC-signed bearer token for citizen along with ISO 8601 UTC expiry timestamp."""
     settings = get_settings()
     ts = int(time.time())
     payload = f"{citizen_id}:{ts}"
@@ -24,7 +25,14 @@ def generate_citizen_token(citizen_id: int) -> str:
         hashlib.sha256,
     ).hexdigest()
     raw = f"{payload}:{sig}"
-    return base64.urlsafe_b64encode(raw.encode()).decode()
+    token = base64.urlsafe_b64encode(raw.encode()).decode()
+    expires_at = datetime.fromtimestamp(ts + settings.TOKEN_TTL_SECONDS, tz=timezone.utc).isoformat()
+    return token, expires_at
+
+
+def generate_citizen_token(citizen_id: int) -> str:
+    token, _ = generate_citizen_token_with_expiry(citizen_id)
+    return token
 
 
 def verify_citizen_token(token: str) -> Optional[int]:

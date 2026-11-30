@@ -43,8 +43,19 @@ async def reset_demo_endpoint(
     responses=make_error_responses(400, 429),
 )
 async def list_seeded_personas() -> list[PersonaOut]:
-    """List seeded demo personas corresponding to each target outcome."""
+    """List seeded demo personas corresponding to each target outcome, ordered by scene."""
     return [
+        # Scene 1: Onboarding & Document Vault
+        PersonaOut(
+            key="onboarding_new",
+            name="Anita Desai",
+            phone="9876543217",
+            outcome="Missing Docs",
+            scheme="RATION_BPL",
+            description="New citizen with no pre-loaded documents. Perfect for live onboarding and document vault upload demo.",
+            expected_status="MISSING_DOCS",
+        ),
+        # Scene 1 & 2: Verified Vault & Welfare Auto-Approval
         PersonaOut(
             key="auto_approved",
             name="Aarav Gowda",
@@ -54,15 +65,27 @@ async def list_seeded_personas() -> list[PersonaOut]:
             description="Has verified Aadhaar & Income (Rs 1.2L). Meets all BPL ceiling (< Rs 1.5L) and Karnataka state criteria.",
             expected_status="AUTO_APPROVED",
         ),
+        # Scene 2 & 3: Merit Scholarship & Telugu Voice Flow
         PersonaOut(
-            key="officer_review",
-            name="Rajesh Kumar",
-            phone="9876543214",
-            outcome="Officer Review",
-            scheme="RATION_BPL",
-            description="Senior citizen with Income Rs 2.5L exceeding BPL ceiling (Rs 1.5L). Sent to Officer Review queue.",
-            expected_status="OFFICER_REVIEW",
+            key="telugu_scholarship",
+            name="Priya Reddy",
+            phone="9876543215",
+            outcome="Auto-Approved",
+            scheme="POST_MATRIC_MERIT",
+            description="Merit college student (92% marks, Income Rs 80k). Demonstrates Telugu voice flow & merit scholarship auto-approval.",
+            expected_status="AUTO_APPROVED",
         ),
+        # Scene 2: Senior Citizen Pension Auto-Approval
+        PersonaOut(
+            key="senior_pension",
+            name="Mohammed Irfan",
+            phone="9876543216",
+            outcome="Auto-Approved",
+            scheme="PENSION_SENIOR",
+            description="Senior citizen (age 66, Income Rs 90k, 25 yrs resident). Auto-approved for senior pension & BPL food security.",
+            expected_status="AUTO_APPROVED",
+        ),
+        # Scene 2: Scholarship Missing Documents
         PersonaOut(
             key="missing_docs",
             name="Sunita Sharma",
@@ -72,6 +95,7 @@ async def list_seeded_personas() -> list[PersonaOut]:
             description="High academic score (88.5%) but missing income certificate. Blocked on MISSING_DOCS.",
             expected_status="MISSING_DOCS",
         ),
+        # Scene 2 & 5: Commercial Shop Self-Declared Audit
         PersonaOut(
             key="shop_officer_review",
             name="Kavitha Murugan",
@@ -81,31 +105,44 @@ async def list_seeded_personas() -> list[PersonaOut]:
             description="Shop owner with verified Aadhaar & shop lease. Self-declared criteria (employees, zone) require officer verification.",
             expected_status="OFFICER_REVIEW",
         ),
+        # Scene 4: Primary Healthcare Discovery & Booking
         PersonaOut(
             key="shop_missing_docs",
             name="David Fernandes",
             phone="9876543213",
             outcome="Missing Docs",
             scheme="MSME_RETAIL_SHOP",
-            description="Prospective shop applicant with Aadhaar only. Missing required shop lease document.",
+            description="Citizen in Shivajinagar booking primary healthcare consultations and exploring trade licenses.",
             expected_status="MISSING_DOCS",
         ),
+        # Scene 5: Officer Review Discretionary Threshold
         PersonaOut(
-            key="health_auto_approved",
-            name="Aarav Gowda",
-            phone="9876543210",
-            outcome="Auto-Approved",
-            scheme="AYUSHMAN_LITE",
-            description="Has verified Aadhaar & Income (Rs 1.2L <= Rs 5L) in Karnataka. Auto-approved for Ayushman Lite health coverage.",
-            expected_status="AUTO_APPROVED",
+            key="officer_review",
+            name="Rajesh Kumar",
+            phone="9876543214",
+            outcome="Officer Review",
+            scheme="RATION_BPL",
+            description="Senior citizen with Income Rs 2.5L exceeding BPL ceiling (Rs 1.5L). Sent to Officer Review queue.",
+            expected_status="OFFICER_REVIEW",
         ),
+        # Scene 5: Borderline Income Scrutiny (+1 Rupee Over Limit)
         PersonaOut(
-            key="health_appointment_booking",
-            name="Sunita Sharma",
-            phone="9876543211",
-            outcome="Appointment Booked",
-            scheme="AYUSHMAN_LITE",
-            description="Resident in pincode 560037 booking pediatrics or general medicine doctor appointment.",
-            expected_status="BOOKED",
+            key="borderline_income_review",
+            name="Suresh Babu",
+            phone="9876543218",
+            outcome="Officer Review",
+            scheme="RATION_BPL",
+            description="Income Rs 1,50,001 exceeds BPL ceiling (Rs 1.5L) by exactly 1 rupee. Demonstrates explainable officer scrutiny.",
+            expected_status="OFFICER_REVIEW",
+        ),
+        # Scene 5: Name Mismatch Document Scrutiny Desk
+        PersonaOut(
+            key="mismatched_doc_review",
+            name="Fatima Begum",
+            phone="9876543219",
+            outcome="Missing Docs",
+            scheme="RATION_BPL",
+            description="Name mismatch on income certificate (Fatimah Beegum Shaikh Ahmed). Held in officer document queue until approval.",
+            expected_status="MISSING_DOCS",
         ),
     ]

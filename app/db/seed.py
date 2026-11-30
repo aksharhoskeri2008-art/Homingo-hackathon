@@ -208,6 +208,231 @@ CITIZENS_DATA = [
             },
         ],
     },
+    {
+        "full_name": "Priya Reddy",
+        "phone": "9876543215",
+        "pincode": "560037",
+        "preferred_lang": "te-IN",
+        "pre_grant_consent": False,
+        "documents": [
+            {
+                "doc_type": "aadhaar",
+                "doc_hash": "hash_aadhaar_priya_9876543215",
+                "extracted_data": {
+                    "id_last4": "4315",
+                    "name": "Priya Reddy",
+                    "dob": "2004-06-15",
+                    "gender": "F",
+                    "pincode": "560037",
+                    "state": "Karnataka",
+                    "address": "14, ITPL Main Road, Marathahalli, Bengaluru, Karnataka - 560037",
+                },
+                "confidence": 0.99,
+                "status": "VERIFIED",
+            },
+            {
+                "doc_type": "income",
+                "doc_hash": "hash_income_priya_9876543215",
+                "extracted_data": {
+                    "certificate_no": "KA-INC-2024-88123",
+                    "annual_income": 80000,
+                    "issuer": "Tahsildar Bengaluru East",
+                    "issue_date": "2024-06-01",
+                    "valid_till": "2027-03-31",
+                },
+                "confidence": 0.96,
+                "status": "VERIFIED",
+            },
+            {
+                "doc_type": "caste",
+                "doc_hash": "hash_caste_priya_9876543215",
+                "extracted_data": {
+                    "category": "OBC",
+                    "certificate_no": "KA-CST-2024-5512",
+                    "issue_date": "2024-02-10",
+                    "valid_till": "2029-02-09",
+                },
+                "confidence": 0.96,
+                "status": "VERIFIED",
+            },
+            {
+                "doc_type": "marksheet",
+                "doc_hash": "hash_marksheet_priya_9876543215",
+                "extracted_data": {
+                    "percentage": 92.0,
+                    "course": "Class 12 PUC Science",
+                    "board": "Karnataka Pre-University Examination Board",
+                    "roll_number": "PU-2024-9182",
+                    "year": 2024,
+                    "institution": "CMR National Pre-University College, Bengaluru",
+                },
+                "confidence": 0.97,
+                "status": "VERIFIED",
+            },
+            {
+                "doc_type": "domicile",
+                "doc_hash": "hash_domicile_priya_9876543215",
+                "extracted_data": {
+                    "certificate_no": "KA-DOM-2023-9912",
+                    "state": "Karnataka",
+                    "years_resident": 15,
+                    "address": "14, ITPL Main Road, Marathahalli, Bengaluru",
+                    "issue_date": "2023-05-12",
+                },
+                "confidence": 0.97,
+                "status": "VERIFIED",
+            },
+        ],
+    },
+    {
+        "full_name": "Mohammed Irfan",
+        "phone": "9876543216",
+        "pincode": "560001",
+        "preferred_lang": "kn-IN",
+        "pre_grant_consent": False,
+        "documents": [
+            {
+                "doc_type": "aadhaar",
+                "doc_hash": "hash_aadhaar_mohammed_9876543216",
+                "extracted_data": {
+                    "id_last4": "4316",
+                    "name": "Mohammed Irfan",
+                    "dob": "1960-04-12",
+                    "gender": "M",
+                    "pincode": "560001",
+                    "state": "Karnataka",
+                    "address": "33, Meenakshi Koil Street, Shivajinagar, Bengaluru, Karnataka - 560001",
+                },
+                "confidence": 0.99,
+                "status": "VERIFIED",
+            },
+            {
+                "doc_type": "income",
+                "doc_hash": "hash_income_mohammed_9876543216",
+                "extracted_data": {
+                    "certificate_no": "KA-INC-2024-33129",
+                    "annual_income": 90000,
+                    "issuer": "Tahsildar Bengaluru North",
+                    "issue_date": "2024-03-15",
+                    "valid_till": "2027-03-31",
+                },
+                "confidence": 0.96,
+                "status": "VERIFIED",
+            },
+            {
+                "doc_type": "domicile",
+                "doc_hash": "hash_domicile_mohammed_9876543216",
+                "extracted_data": {
+                    "certificate_no": "KA-DOM-2022-7714",
+                    "state": "Karnataka",
+                    "years_resident": 25,
+                    "address": "33, Meenakshi Koil Street, Shivajinagar, Bengaluru",
+                    "issue_date": "2022-04-10",
+                },
+                "confidence": 0.98,
+                "status": "VERIFIED",
+            },
+        ],
+    },
+    {
+        "full_name": "Anita Desai",
+        "phone": "9876543217",
+        "pincode": "560037",
+        "preferred_lang": "hi-IN",
+        "pre_grant_consent": False,
+        "documents": [],
+    },
+    {
+        "full_name": "Suresh Babu",
+        "phone": "9876543218",
+        "pincode": "560078",
+        "preferred_lang": "kn-IN",
+        "pre_grant_consent": False,
+        "documents": [
+            {
+                "doc_type": "aadhaar",
+                "doc_hash": "hash_aadhaar_suresh_9876543218",
+                "extracted_data": {
+                    "id_last4": "4318",
+                    "name": "Suresh Babu",
+                    "dob": "1982-08-10",
+                    "gender": "M",
+                    "pincode": "560078",
+                    "state": "Karnataka",
+                    "address": "22, 15th Cross, Sarakki Main Road, JP Nagar, Bengaluru, Karnataka - 560078",
+                },
+                "confidence": 0.98,
+                "status": "VERIFIED",
+            },
+            {
+                "doc_type": "income",
+                "doc_hash": "hash_income_suresh_9876543218",
+                "extracted_data": {
+                    "certificate_no": "KA-INC-2024-150001",
+                    "annual_income": 150001,
+                    "issuer": "Tahsildar Bengaluru South",
+                    "issue_date": "2024-05-10",
+                    "valid_till": "2027-03-31",
+                },
+                "confidence": 0.95,
+                "status": "VERIFIED",
+            },
+            {
+                "doc_type": "domicile",
+                "doc_hash": "hash_domicile_suresh_9876543218",
+                "extracted_data": {
+                    "certificate_no": "KA-DOM-2023-8821",
+                    "state": "Karnataka",
+                    "years_resident": 12,
+                    "address": "22, 15th Cross, Sarakki Main Road, JP Nagar, Bengaluru",
+                    "issue_date": "2023-03-14",
+                },
+                "confidence": 0.97,
+                "status": "VERIFIED",
+            },
+        ],
+    },
+    {
+        "full_name": "Fatima Begum",
+        "phone": "9876543219",
+        "pincode": "560001",
+        "preferred_lang": "en-IN",
+        "pre_grant_consent": False,
+        "documents": [
+            {
+                "doc_type": "aadhaar",
+                "doc_hash": "hash_aadhaar_fatima_9876543219",
+                "extracted_data": {
+                    "id_last4": "4319",
+                    "name": "Fatima Begum",
+                    "dob": "1994-07-19",
+                    "gender": "F",
+                    "pincode": "560001",
+                    "state": "Karnataka",
+                    "address": "72, Commercial Street, Tasker Town, Bengaluru, Karnataka - 560001",
+                },
+                "confidence": 0.98,
+                "status": "VERIFIED",
+            },
+            {
+                "doc_type": "income",
+                "doc_hash": "hash_income_fatima_9876543219",
+                "extracted_data": {
+                    "name": "Fatimah Beegum Shaikh Ahmed",
+                    "certificate_no": "KA-INC-2024-71289",
+                    "annual_income": 110000,
+                    "issuer": "Tahsildar Bengaluru North",
+                    "issue_date": "2024-05-18",
+                    "valid_till": "2027-03-31",
+                },
+                "confidence": 0.95,
+                "status": "NEEDS_REVIEW",
+                "warnings": [
+                    "Name on document 'Fatimah Beegum Shaikh Ahmed' differs from profile 'Fatima Begum' (similarity 0.61 < 0.85)"
+                ],
+            },
+        ],
+    },
 ]
 
 FACILITIES_DATA = [
@@ -304,7 +529,7 @@ async def seed_database() -> None:
                         confidence=d_data["confidence"],
                         status=d_data["status"],
                         source="mock",
-                        warnings=[],
+                        warnings=d_data.get("warnings", []),
                         is_current=True,
                         verified_at=now,
                     )
@@ -315,20 +540,21 @@ async def seed_database() -> None:
                     doc.confidence = d_data["confidence"]
                     doc.status = d_data["status"]
                     doc.source = "mock"
-                    doc.warnings = []
+                    doc.warnings = d_data.get("warnings", [])
                     doc.is_current = True
                     doc.verified_at = now
 
-            # Ensure consent records exist for welfare, scholarship, shop, health, and healthcare purposes
-            for purpose in ["welfare", "scholarship", "shop", "health", "healthcare"]:
-                c_res = await session.execute(
-                    select(ConsentRecord).where(
-                        ConsentRecord.citizen_id == citizen.id,
-                        ConsentRecord.purpose == purpose,
-                    ).order_by(ConsentRecord.id.asc())
-                )
-                if c_res.scalars().first() is None:
-                    session.add(ConsentRecord(citizen_id=citizen.id, purpose=purpose))
+            # Ensure consent records exist for welfare, scholarship, shop, health, and healthcare purposes for existing personas
+            if c_data.get("pre_grant_consent", True):
+                for purpose in ["welfare", "scholarship", "shop", "health", "healthcare"]:
+                    c_res = await session.execute(
+                        select(ConsentRecord).where(
+                            ConsentRecord.citizen_id == citizen.id,
+                            ConsentRecord.purpose == purpose,
+                        ).order_by(ConsentRecord.id.asc())
+                    )
+                    if c_res.scalars().first() is None:
+                        session.add(ConsentRecord(citizen_id=citizen.id, purpose=purpose))
 
         # 2. Seed HealthcareFacilities
         for f_data in FACILITIES_DATA:

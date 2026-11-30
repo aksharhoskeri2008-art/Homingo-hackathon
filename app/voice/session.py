@@ -17,6 +17,7 @@ from fastapi import WebSocket
 from starlette.websockets import WebSocketState
 
 from app.core.config import Settings, get_settings
+from app.core.cost_guard import cost_guard
 from app.core.guardrails import sanitize_input_text
 import app.db.session as db_session
 from app.models.entities import Citizen
@@ -219,6 +220,34 @@ class VoiceSession:
 
         self.current_sentence_index = 0
         turn_id = str(uuid.uuid4())
+
+        if not cost_guard.can_call_voice():
+            logger.info(
+                "CostGuard: VOICE_DAILY_TURN_LIMIT reached (%d turns today)",
+                cost_guard.get_stats()["voice_turns_today"],
+            )
+            busy_text = t("voice.busy", self.lang)
+            await self.send_json(
+                {
+                    "type": "assistant_text",
+                    "text": busy_text,
+                    "sentence_index": 0,
+                }
+            )
+            await self.send_json(
+                {
+                    "type": "turn_complete",
+                    "turn_id": turn_id,
+                    "interrupted": False,
+                    "reply_text": busy_text,
+                    "suggested_actions": [],
+                    "application_ref": None,
+                }
+            )
+            self.current_phase = "idle"
+            return
+
+        cost_guard.record_voice_turn()
         t_start = time.perf_counter()
         stt_ms = 0.0
         first_text_ms = 0.0

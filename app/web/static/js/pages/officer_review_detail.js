@@ -1,6 +1,14 @@
 // JANASEVA AI - Officer Application Review & Decision Detail
 import { apiFetch, getSession } from '../api.js';
-import { renderStatusBadge, formatDateTimeIST, formatDateIST } from '../format.js';
+import {
+    renderStatusBadge,
+    formatDateTimeIST,
+    formatDateIST,
+    formatCriterionExpected,
+    formatCriterionActual,
+    resolveCriterionSource,
+    formatDocType,
+} from '../format.js';
 import { renderErrorPanel, showLoading, hideLoading } from '../ui.js';
 
 let currentApp = null;
@@ -173,7 +181,7 @@ function renderDossier(container, app) {
 
             const reasonStrong = document.createElement('strong');
             reasonStrong.style.fontSize = '0.95rem';
-            reasonStrong.textContent = c.reason || c.field;
+            reasonStrong.textContent = (c.field || 'Criterion').replace(/_/g, ' ').toUpperCase();
 
             const passBadge = document.createElement('span');
             passBadge.className = `badge ${c.passed ? 'badge-success' : 'badge-danger'}`;
@@ -186,7 +194,13 @@ function renderDossier(container, app) {
             const detailP = document.createElement('p');
             detailP.className = 'text-muted mb-2';
             detailP.style.fontSize = '0.85rem';
-            detailP.textContent = `Field: ${c.field} • Actual Value: ${c.actual_value !== undefined ? c.actual_value : 'N/A'}`;
+            const reqStr = formatCriterionExpected(c.expected, c.field);
+            const actStr = formatCriterionActual(c.actual, c.field);
+            let pText = `Requirement: ${reqStr} • Actual: ${actStr}`;
+            if (c.reason) {
+                pText += ` • Reason: ${c.reason}`;
+            }
+            detailP.textContent = pText;
             item.appendChild(detailP);
 
             // Source Document Details (type, confidence, warnings, internal flags)
@@ -283,7 +297,7 @@ function renderDossier(container, app) {
             row.className = 'd-flex justify-content-between align-items-center mb-1 flex-wrap gap-2';
 
             const fieldName = document.createElement('strong');
-            fieldName.textContent = sc.reason || sc.field;
+            fieldName.textContent = (sc.field || 'Criterion').replace(/_/g, ' ').toUpperCase();
 
             const verifyBadge = document.createElement('span');
             verifyBadge.className = 'badge badge-warning';
@@ -297,7 +311,13 @@ function renderDossier(container, app) {
             const valP = document.createElement('p');
             valP.className = 'm-0 text-muted';
             valP.style.fontSize = '0.85rem';
-            valP.textContent = `Declared Value: ${sc.actual_value !== undefined ? sc.actual_value : 'Provided'} • Rule Passed: ${sc.passed ? 'Yes' : 'No'}`;
+            const reqStr = formatCriterionExpected(sc.expected, sc.field);
+            const actStr = formatCriterionActual(sc.actual, sc.field);
+            let text = `Requirement: ${reqStr} • Declared Value: ${actStr} • Source: Self-declared • Rule Passed: ${sc.passed ? '✓ Yes' : '✕ No'}`;
+            if (sc.reason) {
+                text += ` • Reason: ${sc.reason}`;
+            }
+            valP.textContent = text;
             item.appendChild(valP);
 
             selfList.appendChild(item);

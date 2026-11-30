@@ -197,7 +197,9 @@ function renderFacilityCard(container, fac, citizenId) {
             slotBtn.style.textAlign = 'left';
 
             const timeStr = slot.slot_time_ist || formatDateTimeIST(slot.slot_time);
-            const availCount = typeof slot.available === 'number' ? slot.available : (slot.capacity - slot.booked);
+            const availCount = typeof slot.available_capacity === 'number'
+                ? slot.available_capacity
+                : ((slot.capacity ?? 0) - (slot.booked ?? 0));
 
             const timeSpan = document.createElement('strong');
             timeSpan.style.display = 'block';

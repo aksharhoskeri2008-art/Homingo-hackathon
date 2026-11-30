@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import logging
 import time
 from typing import Optional
 import uuid
@@ -9,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.guardrails import sanitize_input_text
+from app.core.cost_guard import cost_guard
 from app.core.rate_limit import rate_limit
 from app.core.security import get_current_citizen
 from app.db.session import get_db
@@ -27,6 +29,7 @@ from app.voice.registry import get_active_voice_session
 from app.voice.voice_service import VoiceService
 
 router = APIRouter(prefix="/api/v1/voice", tags=["voice"])
+logger = logging.getLogger(__name__)
 voice_service = VoiceService()
 assist_service = AssistService()
 
@@ -157,7 +160,26 @@ async def voice_turn(
 
     effective_lang = lang or current_citizen.preferred_lang or "en"
 
+    if not cost_guard.can_call_voice():
+        logger.info(
+            "CostGuard: VOICE_DAILY_TURN_LIMIT reached (%d turns today)",
+            cost_guard.get_stats()["voice_turns_today"],
+        )
+        busy_reply = t("voice.busy", effective_lang)
+        return VoiceTurnResponse(
+            transcript="",
+            reply_text=busy_reply,
+            audio_base64="",
+            audio_chunks=[],
+            audio_format="wav",
+            suggested_actions=[],
+            application_ref=None,
+            session_id=session_id or str(uuid.uuid4()),
+            error_code="VOICE_LIMIT_REACHED",
+        )
+
     # 4. Speech to text
+    cost_guard.record_voice_turn()
     effective_mock_transcript = mock_transcript if voice_service.settings.MOCK_VOICE else None
     try:
         transcript = await voice_service.speech_to_text(

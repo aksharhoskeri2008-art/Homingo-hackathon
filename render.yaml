@@ -1,0 +1,52 @@
+# Render Blueprint for GovAI Platform (Janaseva AI)
+# https://render.com/docs/blueprint-spec
+#
+# Note on PYTHON_VERSION:
+# Render detects Python version via the PYTHON_VERSION environment variable
+# specified under envVars or via a .python-version file in the repository root.
+# Python 3.12 is recommended.
+
+services:
+  - type: web
+    name: janaseva-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health/live
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: DEMO_MODE
+        value: "true"
+      - key: MOCK_VOICE
+        value: "true"
+      - key: SEED_ON_START
+        value: "true"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      - key: SERVE_WEB_UI
+        value: "true"
+      - key: ENABLE_DOCS
+        value: "false"
+      - key: DATABASE_URL
+        value: "sqlite+aiosqlite:///./janaseva.db"
+      - key: LLM_DAILY_CALL_LIMIT
+        value: "100"
+      - key: VOICE_DAILY_TURN_LIMIT
+        value: "50"
+      - key: SITE_ACCESS_CODE
+        sync: false
+      - key: CITIZEN_TOKEN_SECRET
+        sync: false
+      - key: OFFICER_API_KEY
+        sync: false
+      - key: OFFICER_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false

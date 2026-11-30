@@ -1,7 +1,12 @@
 // JANASEVA AI - Scheme Detail & Interactive Eligibility Engine
 import { apiFetch, getSession } from '../api.js';
 import { getLanguage, t } from '../i18n.js';
-import { renderStatusBadge } from '../format.js';
+import {
+    renderStatusBadge,
+    formatCriterionExpected,
+    formatCriterionActual,
+    resolveCriterionSource,
+} from '../format.js';
 import { renderErrorPanel, showLoading, hideLoading, showToast, showConfirm } from '../ui.js';
 import {
     loadSchemeMeta,
@@ -23,6 +28,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     let scheme = null;
     let verifiedDocTypes = new Set();
+    let vaultDocuments = [];
 
     // 1. Load Localized Metadata
     await loadSchemeMeta();
@@ -33,7 +39,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             try {
                 const vault = await apiFetch(`/api/v1/citizens/${session.citizen_id}/vault`);
                 verifiedDocTypes.clear();
-                (vault.documents || []).forEach(d => {
+                vaultDocuments = vault.documents || [];
+                vaultDocuments.forEach(d => {
                     if (d.status === 'VERIFIED') {
                         verifiedDocTypes.add(d.doc_type);
                     }
@@ -205,22 +212,26 @@ document.addEventListener('DOMContentLoaded', async () => {
             inputsForm.id = 'eligibilityExtraInputsForm';
             inputsForm.className = 'extra-inputs-form mb-4';
 
-            const userInputs = scheme.user_inputs || [];
-            if (userInputs.length > 0) {
+            const rawUserInputs = scheme.user_inputs || [];
+            const objectUserInputs = rawUserInputs.filter(u => typeof u === 'object' && u !== null && u.field);
+            if (objectUserInputs.length > 0) {
                 const inputsTitle = document.createElement('h4');
                 inputsTitle.className = 'mb-2';
                 inputsTitle.textContent = 'Additional Application Declarations';
                 inputsForm.appendChild(inputsTitle);
 
-                userInputs.forEach(u => {
-                    const fieldName = typeof u === 'string' ? u : u.field;
-                    const fieldType = typeof u === 'object' ? u.type : (fieldName.includes('count') ? 'integer' : 'string');
+                objectUserInputs.forEach(u => {
+                    const fieldName = u.field;
+                    const fieldType = u.type || (fieldName.includes('count') ? 'integer' : 'string');
 
                     const group = document.createElement('div');
                     group.className = 'form-group mb-3';
 
+                    const promptText = u.prompt_key ? t(u.prompt_key) : '';
+                    const labelText = (promptText && promptText !== u.prompt_key ? promptText : '') || u.label || fieldName.replace(/_/g, ' ').toUpperCase();
+
                     const label = document.createElement('label');
-                    label.textContent = fieldName.replace(/_/g, ' ').toUpperCase() + ' *';
+                    label.textContent = labelText + ' *';
                     group.appendChild(label);
 
                     if (fieldType === 'boolean') {
@@ -234,7 +245,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         const checkLabel = document.createElement('label');
                         checkLabel.className = 'form-check-label';
                         checkLabel.setAttribute('for', `input_${fieldName}`);
-                        checkLabel.textContent = `Confirm declaration for ${fieldName.replace(/_/g, ' ')}`;
+                        checkLabel.textContent = `Confirm declaration for ${labelText}`;
                         checkWrap.appendChild(check);
                         checkWrap.appendChild(checkLabel);
                         group.appendChild(checkWrap);
@@ -247,10 +258,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                         input.required = true;
                         if (fieldType === 'integer') {
                             input.min = String(u.min ?? 0);
-                            if (u.max) input.max = String(u.max);
+                            if (u.max != null) input.max = String(u.max);
                             input.placeholder = 'e.g. 1';
                         } else {
-                            input.placeholder = `Enter ${fieldName.replace(/_/g, ' ')}`;
+                            if (u.min_length != null) input.minLength = u.min_length;
+                            if (u.max_length != null) input.maxLength = u.max_length;
+                            input.placeholder = `Enter ${labelText}`;
                         }
                         group.appendChild(input);
                     }
@@ -394,16 +407,23 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (criteriaResults.length > 0) {
             criteriaResults.forEach(c => {
                 const item = document.createElement('div');
-                item.className = 'criterion-item d-flex justify-content-between align-items-center p-2 mb-2 border rounded';
+                item.className = 'criterion-item d-flex justify-content-between align-items-center p-3 mb-2 border rounded';
 
                 const left = document.createElement('div');
                 const fieldName = document.createElement('strong');
                 fieldName.textContent = (c.field || 'Criterion').replace(/_/g, ' ').toUpperCase();
 
                 const metaSpan = document.createElement('div');
-                metaSpan.className = 'small text-muted';
-                const source = c.source_doc ? `Source: ${c.source_doc}` : (c.source === 'self_declared' ? 'Self-Declared' : 'Vault Record');
-                metaSpan.textContent = `Required: ${c.operator || ''} ${c.threshold ?? ''} | Actual: ${c.actual_value ?? '—'} (${source})`;
+                metaSpan.className = 'small text-muted mt-1';
+                const reqStr = formatCriterionExpected(c.expected, c.field);
+                const actStr = formatCriterionActual(c.actual, c.field);
+                const source = resolveCriterionSource(c, vaultDocuments);
+
+                let metaText = `Requirement: ${reqStr} • Actual: ${actStr} • Source: ${source}`;
+                if (!c.passed && c.reason) {
+                    metaText += ` • Reason: ${c.reason}`;
+                }
+                metaSpan.textContent = metaText;
 
                 left.appendChild(fieldName);
                 left.appendChild(metaSpan);

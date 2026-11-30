@@ -1,9 +1,26 @@
 import os, sys, traceback
 import httpx
 
-BASE = os.getenv("BASE", "http://localhost:8000") + "/api/v1"
+BASE_HOST = os.getenv("BASE", "http://localhost:8000").rstrip("/")
+BASE = BASE_HOST + "/api/v1"
 OFF = {"X-Officer-Key": os.getenv("OFFICER_KEY", "dev-officer-key")}
 c = httpx.Client(base_url=BASE, timeout=60)
+
+ACCESS_CODE = os.getenv("ACCESS_CODE", "")
+for _i, _arg in enumerate(sys.argv):
+    if _arg == "--access-code" and _i + 1 < len(sys.argv):
+        ACCESS_CODE = sys.argv[_i + 1]
+    elif _arg.startswith("--access-code="):
+        ACCESS_CODE = _arg.split("=", 1)[1]
+
+if ACCESS_CODE:
+    try:
+        _r_acc = c.post(f"{BASE_HOST}/access", data={"access_code": ACCESS_CODE})
+        if _r_acc.status_code not in (200, 302, 303):
+            print(f"WARNING: site access authentication returned {_r_acc.status_code}")
+    except Exception as _e:
+        print(f"WARNING: failed to authenticate site access code: {_e}")
+
 fails = 0
 
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 from pathlib import Path
 import re
 import sys
@@ -64,7 +65,7 @@ class SmokeReporter:
         return 0 if failed == 0 else 1
 
 
-async def run_smoke(base_url: str, use_app: bool = False) -> int:
+async def run_smoke(base_url: str, use_app: bool = False, access_code: str = "") -> int:
     reporter = SmokeReporter()
     target_desc = "FastAPI in-process ASGI app" if use_app else base_url
     print(f"\n--- Running Web Smoke Tests against: {target_desc} ---\n")
@@ -76,6 +77,14 @@ async def run_smoke(base_url: str, use_app: bool = False) -> int:
         base_url = "http://test"
 
     async with httpx.AsyncClient(transport=transport, base_url=base_url, timeout=30.0, follow_redirects=True) as client:
+        # 0. Site Access Code Authentication (if provided)
+        if access_code:
+            try:
+                r_acc = await client.post("/access", data={"access_code": access_code})
+                reporter.record("0.0 Authenticate Site Access Code", r_acc.status_code in (200, 302, 303), f"Status: {r_acc.status_code}")
+            except Exception as exc:
+                reporter.record("0.0 Authenticate Site Access Code", False, str(exc))
+
         # 0. Health & Demo Reset Check
         try:
             r_reset = await client.post(
@@ -164,8 +173,13 @@ async def run_smoke(base_url: str, use_app: bool = False) -> int:
         # 3. Persona 1: Aarav Gowda (Welfare Flow)
         print("\n--- 3. Persona: Aarav Gowda (Welfare Flow) ---")
         try:
+            r_req = await client.post(
+                "/api/v1/auth/otp/request",
+                json={"phone": "9876543210"},
+                headers={"X-Forwarded-For": "10.0.1.1"},
+            )
             r_login = await client.post(
-                "/api/v1/auth/login",
+                "/api/v1/auth/otp/verify",
                 json={"phone": "9876543210", "otp": "123456"},
                 headers={"X-Forwarded-For": "10.0.1.1"},
             )
@@ -173,7 +187,7 @@ async def run_smoke(base_url: str, use_app: bool = False) -> int:
             tok_aarav = aarav_data.get("token")
             cid_aarav = aarav_data.get("citizen_id")
             hdr_aarav = {"X-Citizen-Token": tok_aarav, "X-Forwarded-For": "10.0.1.1"}
-            reporter.record("Aarav Login (OTP)", r_login.status_code == 200 and bool(tok_aarav), f"ID: {cid_aarav}")
+            reporter.record("Aarav Login (OTP)", r_req.status_code == 200 and r_login.status_code == 200 and bool(tok_aarav), f"ID: {cid_aarav}")
 
             r_vault = await client.get(f"/api/v1/citizens/{cid_aarav}/vault", headers=hdr_aarav)
             vault_docs = r_vault.json().get("documents", [])
@@ -207,8 +221,13 @@ async def run_smoke(base_url: str, use_app: bool = False) -> int:
         # 4. Persona 2: Sunita Sharma (Scholarship Flow - Missing Docs)
         print("\n--- 4. Persona: Sunita Sharma (Scholarship Flow) ---")
         try:
+            r_req = await client.post(
+                "/api/v1/auth/otp/request",
+                json={"phone": "9876543211"},
+                headers={"X-Forwarded-For": "10.0.1.2"},
+            )
             r_login = await client.post(
-                "/api/v1/auth/login",
+                "/api/v1/auth/otp/verify",
                 json={"phone": "9876543211", "otp": "123456"},
                 headers={"X-Forwarded-For": "10.0.1.2"},
             )
@@ -216,7 +235,7 @@ async def run_smoke(base_url: str, use_app: bool = False) -> int:
             tok_sunita = sunita_data.get("token")
             cid_sunita = sunita_data.get("citizen_id")
             hdr_sunita = {"X-Citizen-Token": tok_sunita, "X-Forwarded-For": "10.0.1.2"}
-            reporter.record("Sunita Login (OTP)", r_login.status_code == 200 and bool(tok_sunita), f"ID: {cid_sunita}")
+            reporter.record("Sunita Login (OTP)", r_req.status_code == 200 and r_login.status_code == 200 and bool(tok_sunita), f"ID: {cid_sunita}")
 
             r_vault = await client.get(f"/api/v1/citizens/{cid_sunita}/vault", headers=hdr_sunita)
             reporter.record("Sunita Vault Inspection", r_vault.status_code == 200, f"Docs: {len(r_vault.json().get('documents', []))}")
@@ -247,8 +266,13 @@ async def run_smoke(base_url: str, use_app: bool = False) -> int:
         # 5. Persona 3: Rajesh Kumar (Officer Scrutiny Routing Flow)
         print("\n--- 5. Persona: Rajesh Kumar (Officer Scrutiny Routing Flow) ---")
         try:
+            r_req = await client.post(
+                "/api/v1/auth/otp/request",
+                json={"phone": "9876543214"},
+                headers={"X-Forwarded-For": "10.0.1.3"},
+            )
             r_login = await client.post(
-                "/api/v1/auth/login",
+                "/api/v1/auth/otp/verify",
                 json={"phone": "9876543214", "otp": "123456"},
                 headers={"X-Forwarded-For": "10.0.1.3"},
             )
@@ -256,7 +280,7 @@ async def run_smoke(base_url: str, use_app: bool = False) -> int:
             tok_rajesh = rajesh_data.get("token")
             cid_rajesh = rajesh_data.get("citizen_id")
             hdr_rajesh = {"X-Citizen-Token": tok_rajesh, "X-Forwarded-For": "10.0.1.3"}
-            reporter.record("Rajesh Login (OTP)", r_login.status_code == 200 and bool(tok_rajesh), f"ID: {cid_rajesh}")
+            reporter.record("Rajesh Login (OTP)", r_req.status_code == 200 and r_login.status_code == 200 and bool(tok_rajesh), f"ID: {cid_rajesh}")
 
             r_chk = await client.post(
                 "/api/v1/welfare/check",
@@ -280,8 +304,13 @@ async def run_smoke(base_url: str, use_app: bool = False) -> int:
         # 6. Persona 4: Kavitha Murugan (Shop Act Commercial Flow)
         print("\n--- 6. Persona: Kavitha Murugan (Shop Act Flow) ---")
         try:
+            r_req = await client.post(
+                "/api/v1/auth/otp/request",
+                json={"phone": "9876543212"},
+                headers={"X-Forwarded-For": "10.0.1.4"},
+            )
             r_login = await client.post(
-                "/api/v1/auth/login",
+                "/api/v1/auth/otp/verify",
                 json={"phone": "9876543212", "otp": "123456"},
                 headers={"X-Forwarded-For": "10.0.1.4"},
             )
@@ -289,7 +318,7 @@ async def run_smoke(base_url: str, use_app: bool = False) -> int:
             tok_kavitha = kavitha_data.get("token")
             cid_kavitha = kavitha_data.get("citizen_id")
             hdr_kavitha = {"X-Citizen-Token": tok_kavitha, "X-Forwarded-For": "10.0.1.4"}
-            reporter.record("Kavitha Login (OTP)", r_login.status_code == 200 and bool(tok_kavitha), f"ID: {cid_kavitha}")
+            reporter.record("Kavitha Login (OTP)", r_req.status_code == 200 and r_login.status_code == 200 and bool(tok_kavitha), f"ID: {cid_kavitha}")
 
             r_vault = await client.get(f"/api/v1/citizens/{cid_kavitha}/vault", headers=hdr_kavitha)
             has_lease = any(d.get("doc_type") == "shop_lease" for d in r_vault.json().get("documents", []))
@@ -325,8 +354,13 @@ async def run_smoke(base_url: str, use_app: bool = False) -> int:
         # 7. Persona 5: David Fernandes (Healthcare Booking Flow)
         print("\n--- 7. Persona: David Fernandes (Healthcare Booking Flow) ---")
         try:
+            r_req = await client.post(
+                "/api/v1/auth/otp/request",
+                json={"phone": "9876543213"},
+                headers={"X-Forwarded-For": "10.0.1.5"},
+            )
             r_login = await client.post(
-                "/api/v1/auth/login",
+                "/api/v1/auth/otp/verify",
                 json={"phone": "9876543213", "otp": "123456"},
                 headers={"X-Forwarded-For": "10.0.1.5"},
             )
@@ -334,7 +368,7 @@ async def run_smoke(base_url: str, use_app: bool = False) -> int:
             tok_david = david_data.get("token")
             cid_david = david_data.get("citizen_id")
             hdr_david = {"X-Citizen-Token": tok_david, "X-Forwarded-For": "10.0.1.5"}
-            reporter.record("David Login (OTP)", r_login.status_code == 200 and bool(tok_david), f"ID: {cid_david}")
+            reporter.record("David Login (OTP)", r_req.status_code == 200 and r_login.status_code == 200 and bool(tok_david), f"ID: {cid_david}")
 
             # Record Healthcare Consent
             r_con = await client.post(
@@ -416,9 +450,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Smoke test for Janaseva AI Web UI and Personas")
     parser.add_argument("--base-url", default="http://127.0.0.1:8000", help="Base URL of running server (default: http://127.0.0.1:8000)")
     parser.add_argument("--app", action="store_true", help="Run directly against FastAPI ASGI app instance without needing an external HTTP server")
+    parser.add_argument("--access-code", default=os.getenv("ACCESS_CODE", ""), help="Site access code if deployed behind site access gate (default: env ACCESS_CODE)")
     args = parser.parse_args()
 
-    exit_code = asyncio.run(run_smoke(args.base_url, use_app=args.app))
+    exit_code = asyncio.run(run_smoke(args.base_url, use_app=args.app, access_code=args.access_code))
     sys.exit(exit_code)
 
 

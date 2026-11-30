@@ -3,14 +3,16 @@ import logging
 from pathlib import Path
 import re
 from typing import Any, AsyncIterator, Callable
+from urllib.parse import quote
 import uuid
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import func, select
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.v1.applications import router as applications_router
@@ -28,8 +30,16 @@ from app.api.v1.voice_ws import router as voice_ws_router
 from app.web.routes import router as web_router
 from app.core.config import get_settings, validate_production_startup
 from app.core.logging import get_request_id, set_request_id, setup_logging
+from app.core.site_access import (
+    COOKIE_NAME,
+    is_exempt_from_site_access,
+    is_valid_site_access_cookie,
+    router as site_access_router,
+)
+from app.db.seed import seed_database
 import app.db.session as db_session
 from app.db.session import engine, init_db
+from app.models.entities import Citizen
 from app.services.background import shutdown_background_tasks, wait_for_background_tasks
 from app.services.call_logger import respawn_pending_summaries
 from app.services.call_sweeper import start_call_sweeper, stop_call_sweeper
@@ -77,6 +87,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         current_settings.docs_enabled,
     )
     await init_db()
+    if current_settings.seed_on_start_enabled:
+        async with db_session.async_session_maker() as session:
+            count = await session.scalar(select(func.count(Citizen.id)))
+            if not count:
+                logger.info("SEED_ON_START: Database is empty (0 citizens). Running initial idempotent seed...")
+                await seed_database()
+                logger.info("SEED_ON_START: Database successfully seeded with citizens, documents, and facilities.")
+            else:
+                logger.info("SEED_ON_START: Database already populated (%d citizens present). Skipping initial seed.", count)
     async with db_session.async_session_maker() as session:
         await ensure_future_slots(session)
     start_call_sweeper()
@@ -104,6 +123,35 @@ app = FastAPI(
 
 @app.middleware("http")
 async def security_and_limits_middleware(request: Request, call_next: Callable[[Request], Any]) -> Response:
+    # 0. Site Access Code gating
+    cfg = get_settings()
+    if cfg.SITE_ACCESS_CODE and cfg.SITE_ACCESS_CODE.strip():
+        if not is_exempt_from_site_access(request.url.path):
+            cookie_val = request.cookies.get(COOKIE_NAME)
+            if not is_valid_site_access_cookie(cookie_val, cfg):
+                if request.method == "GET" and not request.url.path.startswith("/api/"):
+                    full_path = request.url.path
+                    if request.url.query:
+                        full_path = f"{full_path}?{request.url.query}"
+                    return RedirectResponse(
+                        url=f"/access?next={quote(full_path)}",
+                        status_code=302,
+                    )
+                req_id = getattr(request.state, "request_id", None) or get_request_id() or f"req-{uuid.uuid4().hex[:16]}"
+                return JSONResponse(
+                    status_code=401,
+                    content={
+                        "detail": "site access required",
+                        "error": {
+                            "code": "SITE_ACCESS_REQUIRED",
+                            "message": "site access required",
+                            "request_id": req_id,
+                            "details": None,
+                        },
+                    },
+                    headers={"X-Request-ID": req_id},
+                )
+
     # 1. Dynamic docs gating
     if request.url.path in ("/docs", "/redoc", "/openapi.json"):
         if not get_settings().docs_enabled:
@@ -329,6 +377,7 @@ app.include_router(voice_router)
 app.include_router(voice_ws_router)
 app.include_router(demo_router)
 app.include_router(web_router)
+app.include_router(site_access_router)
 
 # Mount web static assets if SERVE_WEB_UI is True
 WEB_STATIC_DIR = Path(__file__).resolve().parent / "web" / "static"

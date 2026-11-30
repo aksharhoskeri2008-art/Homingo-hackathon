@@ -103,6 +103,22 @@ const translations = {
         'shop.field_shop_name': 'Trade / Shop Name',
         'shop.field_employee_count': 'Total Employee Headcount',
         'shop.field_commercial_zone': 'Located in Designated Commercial Zone',
+        'shop.prompt_shop_name': 'Trade / Shop Name',
+        'shop.prompt_employee_count': 'Total Employee Headcount',
+        'shop.prompt_commercial_zone': 'Located in Designated Commercial Zone',
+
+        // Notifications
+        'notif.title_default': 'Notice',
+        'notif.type.APPOINTMENT_BOOKED': 'Healthcare Appointment Confirmed',
+        'notif.type.APPOINTMENT_CANCELLED': 'Healthcare Appointment Cancelled',
+        'notif.type.DOCUMENTS_REQUESTED': 'Document Upload Requested',
+        'notif.type.APPLICATION_APPROVED': 'Application Approved',
+        'notif.type.APPLICATION_REJECTED': 'Application Rejected',
+        'notif.type.APPLICATION_STATUS': 'Application Status Update',
+        'notif.type.OFFICER_REVIEW': 'Officer Scrutiny Scheduled',
+        'notif.type.SYSTEM': 'System Notification',
+        'notif.type.GENERAL': 'Citizen Alert',
+        'voice.busy': 'Voice assistant is busy. Please type your message instead.',
     },
     hi: {
         'brand.title': 'जनसेवा AI',
@@ -203,6 +219,22 @@ const translations = {
         'shop.field_shop_name': 'दुकान / प्रतिष्ठान का नाम',
         'shop.field_employee_count': 'कुल कर्मचारी संख्या',
         'shop.field_commercial_zone': 'नामित वाणिज्यिक क्षेत्र में स्थित है',
+        'shop.prompt_shop_name': 'दुकान / प्रतिष्ठान का नाम',
+        'shop.prompt_employee_count': 'कुल कर्मचारी संख्या',
+        'shop.prompt_commercial_zone': 'नामित वाणिज्यिक क्षेत्र में स्थित है',
+
+        // Notifications
+        'notif.title_default': 'सूचना',
+        'notif.type.APPOINTMENT_BOOKED': 'स्वास्थ्य नियुक्ति की पुष्टि',
+        'notif.type.APPOINTMENT_CANCELLED': 'स्वास्थ्य नियुक्ति रद्द',
+        'notif.type.DOCUMENTS_REQUESTED': 'दस्तावेज़ अपलोड करने का अनुरोध',
+        'notif.type.APPLICATION_APPROVED': 'आवेदन स्वीकृत',
+        'notif.type.APPLICATION_REJECTED': 'आवेदन अस्वीकृत',
+        'notif.type.APPLICATION_STATUS': 'आवेदन स्थिति अद्यतन',
+        'notif.type.OFFICER_REVIEW': 'अधिकारी समीक्षा निर्धारित',
+        'notif.type.SYSTEM': 'प्रणाली सूचना',
+        'notif.type.GENERAL': 'नागरिक सूचना',
+        'voice.busy': 'आवाज़ सहायक अभी व्यस्त है। कृपया इसके बजाय अपना संदेश टाइप करें।',
     },
     kn: {
         'brand.title': 'ಜನಸೇವಾ AI',
@@ -303,6 +335,22 @@ const translations = {
         'shop.field_shop_name': 'ಅಂಗಡಿ / ಸಂಸ್ಥೆಯ ಹೆಸರು',
         'shop.field_employee_count': 'ಒಟ್ಟು ನೌಕರರ ಸಂಖ್ಯೆ',
         'shop.field_commercial_zone': 'ನಿರ್ದಿಷ್ಟ ವಾಣಿಜ್ಯ ವಲಯದಲ್ಲಿದೆ',
+        'shop.prompt_shop_name': 'ಅಂಗಡಿ / ಸಂಸ್ಥೆಯ ಹೆಸರು',
+        'shop.prompt_employee_count': 'ಒಟ್ಟು ನೌಕರರ ಸಂಖ್ಯೆ',
+        'shop.prompt_commercial_zone': 'ನಿರ್ದಿಷ್ಟ ವಾಣಿಜ್ಯ ವಲಯದಲ್ಲಿದೆ',
+
+        // Notifications
+        'notif.title_default': 'ಸೂಚನೆ',
+        'notif.type.APPOINTMENT_BOOKED': 'ಆರೋಗ್ಯ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ದೃಢೀಕರಿಸಲಾಗಿದೆ',
+        'notif.type.APPOINTMENT_CANCELLED': 'ಆರೋಗ್ಯ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ',
+        'notif.type.DOCUMENTS_REQUESTED': 'ದಾಖಲೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಲು ಕೋರಲಾಗಿದೆ',
+        'notif.type.APPLICATION_APPROVED': 'ಅರ್ಜಿ ಅನುಮೋದಿಸಲಾಗಿದೆ',
+        'notif.type.APPLICATION_REJECTED': 'ಅರ್ಜಿ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ',
+        'notif.type.APPLICATION_STATUS': 'ಅರ್ಜಿ ಸ್ಥಿತಿ ನವೀಕರಣ',
+        'notif.type.OFFICER_REVIEW': 'ಅಧಿಕಾರಿ ಪರಿಶೀಲನೆ ನಿಗದಿಯಾಗಿದೆ',
+        'notif.type.SYSTEM': 'ವ್ಯವಸ್ಥೆಯ ಅಧಿಸೂಚನೆ',
+        'notif.type.GENERAL': 'ನಾಗರಿಕ ಸೂಚನೆ',
+        'voice.busy': 'ಧ್ವನಿ ಸಹಾಯಕ ಪ್ರಸ್ತುತ ಕಾರ್ಯನಿರತವಾಗಿದೆ. ದಯವಿಟ್ಟು ಬದಲಾಗಿ ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.',
     }
 };
 

@@ -48,8 +48,11 @@ async def test_demo_reset_and_personas():
         assert "missing_docs" in keys
         assert "shop_officer_review" in keys
         assert "shop_missing_docs" in keys
-        assert "health_auto_approved" in keys
-        assert "health_appointment_booking" in keys
+        assert "telugu_scholarship" in keys
+        assert "senior_pension" in keys
+        assert "onboarding_new" in keys
+        assert "borderline_income_review" in keys
+        assert "mismatched_doc_review" in keys
 
         statuses = [p["expected_status"] for p in personas]
         assert "AUTO_APPROVED" in statuses

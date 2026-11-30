@@ -150,9 +150,23 @@ powershell -ExecutionPolicy Bypass -File scripts/package.ps1
      - Successful login clears only the per-IP failure counter. Submitted passwords are never logged.
 
 2. **WebSocket Gateway Origin Protection (`/api/v1/voice/ws`)**:
-   - In production (`DEMO_MODE=false`), the WebSocket server permits connections matching the request `Host` header (same-origin, e.g. the Web UI on port 8000) or explicit entries in `WS_ALLOWED_ORIGINS`.
+   - In production (`DEMO_MODE=false`), the WebSocket server permits connections matching the request `Host` header (same-origin, e.g. the Web UI on whatever host/port it is served on) or explicit entries in `WS_ALLOWED_ORIGINS`. Behind a reverse proxy (e.g. Render), `TRUST_PROXY=true` honours `X-Forwarded-Host` and `X-Forwarded-Proto`.
    - Foreign or unauthorized origins are rejected immediately with WebSocket closure code `4403` prior to handshake acceptance or authentication.
-   - Since the Web UI is served same-origin on port 8000, zero custom CORS or WebSocket configuration is required for standard deployment.
+   - Since the Web UI is served same-origin, zero custom CORS or WebSocket configuration is required for standard deployment.
+
+---
+
+## Deployment on Free Web Hosts (Render)
+
+The application is fully prepared for one-click deployment on [Render](https://render.com) (or any container/PaaS provider):
+- **Blueprint**: Included [`render.yaml`](file:///d:/UVCE/Hackathon/Homingo%20hackathon/render.yaml) automatically provisions a free Web Service.
+- **Port Independence**: Binds dynamically via `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+- **Health Checks**: Platform health check probe `GET /api/v1/health/live` returns 200 `{"status": "live"}` without auth or database queries.
+- **Ephemeral Storage**: `SEED_ON_START=true` ensures a fresh or restarted container automatically seeds demo citizens and healthcare slots.
+- **Access Gate**: Setting `SITE_ACCESS_CODE` protects public live demo instances with a secure 12-hour session cookie.
+- **Cost Guard**: `LLM_DAILY_CALL_LIMIT` and `VOICE_DAILY_TURN_LIMIT` safeguard API budgets with graceful fallbacks.
+
+For comprehensive step-by-step instructions, see [`DEPLOY.md`](file:///d:/UVCE/Hackathon/Homingo%20hackathon/DEPLOY.md).
 
 ---
 
@@ -170,6 +184,10 @@ powershell -ExecutionPolicy Bypass -File scripts/package.ps1
 | `RATE_LIMIT_ENABLED` | `true` | Enables sliding window rate limiting and brute-force lockout. |
 | `ALLOWED_ORIGINS` | `["http://localhost:8000", ...]` | CORS origins permitted to access API endpoints. |
 | `WS_ALLOWED_ORIGINS` | `["http://localhost:8000", ...]` | WebSocket origins permitted in non-demo mode (same-origin Host is also accepted). |
-| `TRUST_PROXY` | `true` | When `true`, parses `X-Forwarded-For` for client IP rate limiting behind reverse proxies. |
+| `TRUST_PROXY` | `true` | When `true`, parses `X-Forwarded-For` and `X-Forwarded-Host`/`Proto` behind reverse proxies. |
+| `SEED_ON_START` | `true` (if demo) | When `true`, automatically runs idempotent seed if database is empty on start. |
+| `SITE_ACCESS_CODE` | `""` | Passphrase gating web UI and API behind challenge page (empty disables gate). |
+| `LLM_DAILY_CALL_LIMIT` | `0` | Daily limit on Gemini calls before falling back to deterministic mode (0 = unlimited). |
+| `VOICE_DAILY_TURN_LIMIT` | `0` | Daily limit on Sarvam voice turns before returning busy text (0 = unlimited). |
 | `GEMINI_API_KEY` | `""` | Google Gemini API key for live document vision extraction and agent loop. |
 | `SARVAM_API_KEY` | `""` | Sarvam AI API subscription key for Indian speech-to-text and text-to-speech. |

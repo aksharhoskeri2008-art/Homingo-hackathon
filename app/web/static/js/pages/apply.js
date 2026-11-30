@@ -172,7 +172,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         form.appendChild(docsBox);
 
         // Step 3: Scheme User Inputs
-        const userInputs = scheme.user_inputs || [];
+        const rawUserInputs = scheme.user_inputs || [];
+        const objectUserInputs = rawUserInputs.filter(u => typeof u === 'object' && u !== null && u.field);
         const inputsBox = document.createElement('div');
         inputsBox.className = 'card-box mb-4';
 
@@ -181,23 +182,26 @@ document.addEventListener('DOMContentLoaded', async () => {
         iTitle.textContent = '3. Scheme Declarations & Parameters';
         inputsBox.appendChild(iTitle);
 
-        if (userInputs.length === 0) {
+        if (objectUserInputs.length === 0) {
             const noInputs = document.createElement('p');
             noInputs.className = 'text-muted small mb-0';
             noInputs.textContent = 'No additional declarations required for this scheme. All criteria are verified automatically from your vault.';
             inputsBox.appendChild(noInputs);
         } else {
-            userInputs.forEach(u => {
-                const fieldName = typeof u === 'string' ? u : u.field;
-                const fieldType = typeof u === 'object' ? u.type : (fieldName.includes('count') ? 'integer' : 'string');
+            objectUserInputs.forEach(u => {
+                const fieldName = u.field;
+                const fieldType = u.type || (fieldName.includes('count') ? 'integer' : 'string');
 
                 const group = document.createElement('div');
                 group.className = 'form-group mb-3';
                 group.setAttribute('data-field-group', fieldName);
 
+                const promptText = u.prompt_key ? t(u.prompt_key) : '';
+                const labelText = (promptText && promptText !== u.prompt_key ? promptText : '') || u.label || fieldName.replace(/_/g, ' ').toUpperCase();
+
                 const label = document.createElement('label');
                 label.className = 'form-label';
-                label.textContent = fieldName.replace(/_/g, ' ').toUpperCase() + ' *';
+                label.textContent = labelText + ' *';
                 group.appendChild(label);
 
                 if (fieldType === 'boolean') {
@@ -211,7 +215,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const checkLabel = document.createElement('label');
                     checkLabel.className = 'form-check-label';
                     checkLabel.setAttribute('for', `apply_${fieldName}`);
-                    checkLabel.textContent = `I confirm declaration for ${fieldName.replace(/_/g, ' ')}`;
+                    checkLabel.textContent = `I confirm declaration for ${labelText}`;
                     checkWrap.appendChild(check);
                     checkWrap.appendChild(checkLabel);
                     group.appendChild(checkWrap);
@@ -224,9 +228,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                     input.required = true;
                     if (fieldType === 'integer') {
                         input.min = String(u.min ?? 0);
-                        if (u.max) input.max = String(u.max);
+                        if (u.max != null) input.max = String(u.max);
+                    } else {
+                        if (u.min_length != null) input.minLength = u.min_length;
+                        if (u.max_length != null) input.maxLength = u.max_length;
                     }
-                    input.placeholder = `Enter ${fieldName.replace(/_/g, ' ')}`;
+                    input.placeholder = `Enter ${labelText}`;
                     group.appendChild(input);
                 }
 
@@ -307,9 +314,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             return;
         }
 
-        // Collect ONLY defined scheme user_inputs for form_data
-        const allowedUserInputs = scheme.user_inputs || [];
-        const allowedKeys = new Set(allowedUserInputs.map(u => (typeof u === 'string' ? u : u.field)));
+        // Collect ONLY defined scheme object user_inputs for form_data
+        const allowedUserInputs = (scheme.user_inputs || []).filter(u => typeof u === 'object' && u !== null && u.field);
+        const allowedKeys = new Set(allowedUserInputs.map(u => u.field));
         const formDataPayload = {};
 
         const rawFormData = new FormData(form);

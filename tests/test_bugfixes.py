@@ -26,13 +26,22 @@ async def test_spoofed_income_ignored_and_vault_wins() -> None:
         scheme_code="RATION_BPL",
         vault_profile=vault_profile,
         verified_doc_types=["aadhaar", "income"],
-        extra_inputs={"annual_income": 1, "state": "Karnataka", "employee_count": 5},
+        extra_inputs={"annual_income": 1, "state": "Karnataka"},
     )
     # Verified vault value must win: 250,000 exceeds 150,000 BPL ceiling -> OFFICER_REVIEW
     assert res["status"] == "OFFICER_REVIEW"
     assert "annual_income" in res["ignored_inputs"]
     assert "state" in res["ignored_inputs"]
-    assert "employee_count" not in res["ignored_inputs"]  # allowed user input
+
+    # Allowed user inputs test: shop scheme permits employee_count
+    shop_res = evaluate_eligibility(
+        scheme_code="MSME_RETAIL_SHOP",
+        vault_profile={"area_sqft": 400},
+        verified_doc_types=["aadhaar", "shop_lease"],
+        extra_inputs={"area_sqft": 100, "employee_count": 5, "commercial_zone": True, "shop_name": "Store"},
+    )
+    assert "area_sqft" in shop_res["ignored_inputs"]  # vault wins over spoofed area_sqft
+    assert "employee_count" not in shop_res["ignored_inputs"]  # allowed user input
 
     # 2. API test: citizen 3 (Rajesh Kumar, income 250,000) tries to spoof income to 1
     token = generate_citizen_token(3)
@@ -224,3 +233,28 @@ async def test_auth_otp_provider_and_no_phone_enumeration() -> None:
         assert res_bad_otp.status_code == 401
         assert res_unknown_phone.status_code == 401
         assert res_bad_otp.json()["detail"] == res_unknown_phone.json()["detail"]
+
+
+def test_synthetic_scheme_string_user_inputs():
+    """Verify rule engine accepts legacy string form in user_inputs."""
+    from unittest.mock import patch
+    synthetic_scheme = {
+        "code": "SYNTH_01",
+        "name": "Synthetic Scheme",
+        "domain": "welfare",
+        "required_docs": ["aadhaar"],
+        "user_inputs": ["custom_flag", "other_input"],
+        "criteria": [
+            {"field": "custom_flag", "op": "eq", "value": "active", "reason": "Flag active"}
+        ],
+    }
+    with patch("app.services.rule_engine.load_rules", return_value=[synthetic_scheme]):
+        res = evaluate_eligibility(
+            scheme_code="SYNTH_01",
+            vault_profile={},
+            verified_doc_types=["aadhaar"],
+            extra_inputs={"custom_flag": "active", "random_unallowed": "ignored"},
+        )
+        assert "custom_flag" not in res["ignored_inputs"]
+        assert "random_unallowed" in res["ignored_inputs"]
+

@@ -15,6 +15,7 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.security import verify_citizen_token
+from app.core.site_access import COOKIE_NAME, is_valid_site_access_cookie
 import app.db.session as db_session
 from app.models.entities import AssistSession, CallSession, Citizen
 from app.services.call_logger import CallLogger
@@ -29,15 +30,38 @@ from app.voice.vad import VADEventType
 
 logger = logging.getLogger(__name__)
 
-def is_same_origin(origin: Optional[str], host_header: Optional[str]) -> bool:
-    """Check if origin host:port matches the request Host header (same-origin)."""
-    if not origin or not host_header:
+def is_same_origin(
+    origin: Optional[str],
+    host_header: Optional[str],
+    x_forwarded_host: Optional[str] = None,
+    x_forwarded_proto: Optional[str] = None,
+    trust_proxy: bool = False,
+) -> bool:
+    """Check if origin host:port matches the request Host header (same-origin).
+
+    When trust_proxy is True, honours the first X-Forwarded-Host address and X-Forwarded-Proto.
+    """
+    if not origin:
         return False
     try:
         parsed = urlparse(origin)
         origin_netloc = parsed.netloc.lower()
-        host = host_header.strip().lower()
-        return bool(origin_netloc and origin_netloc == host)
+
+        effective_host = ""
+        if trust_proxy and x_forwarded_host:
+            effective_host = x_forwarded_host.split(",")[0].strip().lower()
+        elif host_header:
+            effective_host = host_header.strip().lower()
+
+        if not effective_host or origin_netloc != effective_host:
+            return False
+
+        if trust_proxy and x_forwarded_proto:
+            expected_proto = x_forwarded_proto.split(",")[0].strip().lower()
+            if parsed.scheme and parsed.scheme.lower() != expected_proto:
+                return False
+
+        return True
     except Exception:
         return False
 
@@ -50,13 +74,29 @@ async def voice_websocket(websocket: WebSocket) -> None:
     """Real-time bidirectional voice assistant WebSocket endpoint."""
     settings = get_settings()
 
+    # Rule -1: When SITE_ACCESS_CODE is set, require valid site_access cookie before accepting
+    if settings.SITE_ACCESS_CODE and settings.SITE_ACCESS_CODE.strip():
+        cookie = websocket.cookies.get(COOKIE_NAME)
+        if not is_valid_site_access_cookie(cookie, settings):
+            logger.warning("Voice WS: connection rejected: site_access cookie missing or invalid")
+            await websocket.close(code=4401, reason="site access required")
+            return
+
     # Rule 0: When DEMO_MODE is False, reject any Origin that is neither same-origin
-    # (matching request's Host header) nor listed in WS_ALLOWED_ORIGINS with code 4403 before auth.
+    # (matching request's Host header or X-Forwarded-Host when trust_proxy=True) nor listed in WS_ALLOWED_ORIGINS with code 4403 before auth.
     origin = websocket.headers.get("origin")
     if not settings.DEMO_MODE:
         host = websocket.headers.get("host")
+        xfh = websocket.headers.get("x-forwarded-host")
+        xfp = websocket.headers.get("x-forwarded-proto")
         allowed_ws = settings.get_ws_allowed_origins()
-        is_allowed = is_same_origin(origin, host) or (bool(origin) and origin in allowed_ws)
+        is_allowed = is_same_origin(
+            origin=origin,
+            host_header=host,
+            x_forwarded_host=xfh,
+            x_forwarded_proto=xfp,
+            trust_proxy=settings.TRUST_PROXY,
+        ) or (bool(origin) and origin in allowed_ws)
         if not is_allowed:
             logger.warning(
                 "Voice WS: refused origin '%s' with Host '%s' (not same-origin and not in WS_ALLOWED_ORIGINS)",

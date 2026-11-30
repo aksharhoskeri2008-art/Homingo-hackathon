@@ -9,6 +9,7 @@ from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
+from app.core.cost_guard import cost_guard
 from app.core.pii import mask_pii
 from app.models.entities import CallSession, CallTurn
 from app.services.gemini_resilience import call_with_resilience
@@ -176,6 +177,13 @@ async def generate_call_summary(session: CallSession, turns: list[CallTurn]) -> 
     if not user_turns or settings.DEMO_MODE or not settings.GEMINI_API_KEY:
         return _deterministic_summary(session, turns)
 
+    if not cost_guard.can_call_llm():
+        logger.info(
+            "CostGuard: LLM_DAILY_CALL_LIMIT reached (%d calls today); falling back to deterministic summary",
+            cost_guard.get_stats()["llm_calls_today"],
+        )
+        return _deterministic_summary(session, turns)
+
     # Live Gemini summarization
     try:
         from google import genai
@@ -205,6 +213,7 @@ async def generate_call_summary(session: CallSession, turns: list[CallTurn]) -> 
                 ),
             )
 
+        cost_guard.record_llm_call()
         response = await call_with_resilience(
             _do_generate,
             purpose="summary",

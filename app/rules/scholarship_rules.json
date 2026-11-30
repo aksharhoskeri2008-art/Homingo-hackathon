@@ -4,7 +4,7 @@
     "name": "Post-Matric Merit Cum Means Scholarship",
     "domain": "scholarship",
     "required_docs": ["aadhaar", "marksheet", "income"],
-    "user_inputs": ["employee_count", "commercial_zone"],
+    "user_inputs": [],
     "criteria": [
       {
         "field": "percentage",
@@ -31,7 +31,7 @@
     "name": "First Generation Technical Education Incentive Award",
     "domain": "scholarship",
     "required_docs": ["aadhaar", "marksheet", "income"],
-    "user_inputs": ["employee_count", "commercial_zone"],
+    "user_inputs": [],
     "criteria": [
       {
         "field": "percentage",

@@ -15,12 +15,14 @@ class Settings(BaseSettings):
     OFFICER_API_KEY: str = DEFAULT_OFFICER_API_KEY
     MOCK_VOICE: bool = True
     DEMO_MODE: bool = True
+    SEED_ON_START: Optional[bool] = None
 
     # Security & Access Control
     CITIZEN_TOKEN_SECRET: str = DEFAULT_CITIZEN_TOKEN_SECRET
     TOKEN_TTL_SECONDS: int = 3600
     OFFICER_PASSWORD: str = DEFAULT_OFFICER_PASSWORD
     OFFICER_TOKEN_TTL_SECONDS: int = 3600
+    SITE_ACCESS_CODE: str = ""
     ALLOWED_ORIGINS: Union[list[str], str] = [
         "http://localhost:3000",
         "http://localhost:5173",
@@ -33,6 +35,16 @@ class Settings(BaseSettings):
     RATE_LIMIT_ENABLED: bool = True
     TRUST_PROXY: bool = False
     ENABLE_DOCS: Optional[bool] = None
+
+    # LLM & Voice Budget Cost Guards (0 = unlimited)
+    LLM_DAILY_CALL_LIMIT: int = 0
+    VOICE_DAILY_TURN_LIMIT: int = 0
+
+    @property
+    def seed_on_start_enabled(self) -> bool:
+        if self.SEED_ON_START is not None:
+            return self.SEED_ON_START
+        return self.DEMO_MODE
 
     @property
     def docs_enabled(self) -> bool:

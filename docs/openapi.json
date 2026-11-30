@@ -1791,6 +1791,12 @@
             "title": "Configured Models",
             "type": "object"
           },
+          "cost_guard": {
+            "additionalProperties": true,
+            "description": "Daily cost guard stats for LLM and voice limits and usage",
+            "title": "Cost Guard",
+            "type": "object"
+          },
           "demo_mode": {
             "description": "Whether demo mode is active",
             "examples": [
@@ -1945,6 +1951,66 @@
             ],
             "title": "Citizen Id",
             "type": "integer"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601 UTC timestamp when the session token expires",
+            "examples": [
+              "2026-11-30T10:00:00+00:00"
+            ],
+            "title": "Expires At"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Full legal name of the authenticated citizen",
+            "examples": [
+              "Aarav Gowda"
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Registered Indian mobile phone number",
+            "examples": [
+              "9876543210"
+            ],
+            "title": "Phone"
+          },
+          "preferred_lang": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Preferred language code (en, hi, kn, etc.)",
+            "examples": [
+              "kn"
+            ],
+            "title": "Preferred Lang"
           },
           "token": {
             "description": "Cryptographically signed citizen JWT bearer token",
@@ -2183,6 +2249,68 @@
           "created_at"
         ],
         "title": "NotificationOut",
+        "type": "object"
+      },
+      "OTPRequest": {
+        "properties": {
+          "phone": {
+            "description": "Citizen Indian mobile phone number (10 digits starting with 6-9, optional +91)",
+            "examples": [
+              "9876543210"
+            ],
+            "pattern": "^(?:\\+91)?[6-9]\\d{9}$",
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone"
+        ],
+        "title": "OTPRequest",
+        "type": "object"
+      },
+      "OTPRequestResponse": {
+        "properties": {
+          "status": {
+            "default": "sent",
+            "description": "OTP dispatch status",
+            "examples": [
+              "sent"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "OTPRequestResponse",
+        "type": "object"
+      },
+      "OTPVerifyRequest": {
+        "properties": {
+          "otp": {
+            "description": "One-time password (fixed to '123456' in demo mode)",
+            "examples": [
+              "123456"
+            ],
+            "maxLength": 10,
+            "minLength": 4,
+            "title": "Otp",
+            "type": "string"
+          },
+          "phone": {
+            "description": "Citizen registered Indian mobile phone number",
+            "examples": [
+              "9876543210"
+            ],
+            "pattern": "^(?:\\+91)?[6-9]\\d{9}$",
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone",
+          "otp"
+        ],
+        "title": "OTPVerifyRequest",
         "type": "object"
       },
       "OfficerApplicationDetail": {
@@ -4093,6 +4221,7 @@
     },
     "/api/v1/auth/login": {
       "post": {
+        "description": "Authenticate citizen using phone and OTP (alias of /otp/verify for backwards compatibility).",
         "operationId": "login_api_v1_auth_login_post",
         "requestBody": {
           "content": {
@@ -4166,7 +4295,163 @@
             "description": "HTTP 501 error response."
           }
         },
-        "summary": "Authenticate citizen using phone and OTP",
+        "summary": "Authenticate citizen using phone and OTP (alias of /otp/verify)",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/otp/request": {
+      "post": {
+        "description": "Request an OTP for the given phone number.\n\nAlways returns 200 {\"status\": \"sent\"} regardless of whether the phone is registered\nto prevent citizen account enumeration.",
+        "operationId": "request_otp_api_v1_auth_otp_request_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OTPRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OTPRequestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request - Invalid parameter, payload structure, or business constraint."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content - Schema validation failed or required user inputs missing."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests - Rate limit exceeded for this endpoint or citizen."
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "HTTP 501 error response."
+          }
+        },
+        "summary": "Request a one-time password (OTP) for citizen authentication",
+        "tags": [
+          "auth",
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/otp/verify": {
+      "post": {
+        "description": "Verify citizen phone OTP and issue cryptographically signed session token.",
+        "operationId": "verify_otp_api_v1_auth_otp_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OTPVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request - Invalid parameter, payload structure, or business constraint."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized - Missing, invalid, or expired authentication token or key."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content - Schema validation failed or required user inputs missing."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests - Rate limit exceeded for this endpoint or citizen."
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "HTTP 501 error response."
+          }
+        },
+        "summary": "Verify OTP and authenticate citizen",
         "tags": [
           "auth",
           "auth"
@@ -5066,7 +5351,7 @@
     },
     "/api/v1/demo/personas": {
       "get": {
-        "description": "List seeded demo personas corresponding to each target outcome.",
+        "description": "List seeded demo personas corresponding to each target outcome, ordered by scene.",
         "operationId": "list_seeded_personas_api_v1_demo_personas_get",
         "responses": {
           "200": {

@@ -32,12 +32,13 @@ GovAI enforces role-based access control partitioned into two principal security
 ### Citizen Authentication Flow
 
 1. Citizen enters their 10-digit registered phone number (e.g., `9876543210`).
-2. Frontend calls `POST /api/v1/auth/login`.
-3. The server issues a cryptographically signed token with citizen metadata:
+2. Frontend requests an OTP via `POST /api/v1/auth/otp/request`. The backend dispatches an OTP (fixed to `123456` in demo mode) and always returns `200 {"status": "sent"}` regardless of whether the phone is registered (preventing phone enumeration attacks).
+3. Citizen submits the OTP via `POST /api/v1/auth/otp/verify` (or legacy alias `POST /api/v1/auth/login`) with `{ "phone": "...", "otp": "..." }`.
+4. The server validates the OTP, queries the citizen record, and issues a cryptographically signed token with citizen metadata (`token`, `citizen_id`, `token_type`, `name`, `phone`, `preferred_lang`, `expires_at`):
    - **Token TTL**: 30 minutes default.
    - **Sliding Renewal**: Every authenticated citizen request automatically updates the token's `last_used_at` timestamp.
-4. Subsequent citizen requests must send `X-Citizen-Token: <token>`.
-5. **Horizontal Privilege Enforcement**: Citizen token validates that the authenticated `citizen_id` matches all target resource parameters (`citizen_id`, vault records, applications, appointments). Any cross-citizen access attempt returns `403 Forbidden` or `404 Not Found`.
+5. Subsequent citizen requests must send `X-Citizen-Token: <token>`.
+6. **Horizontal Privilege Enforcement**: Citizen token validates that the authenticated `citizen_id` matches all target resource parameters (`citizen_id`, vault records, applications, appointments). Any cross-citizen access attempt returns `403 Forbidden` or `404 Not Found`.
 
 ### Officer Authentication
 
@@ -251,8 +252,28 @@ Categorization of public healthcare institutions:
 
 ### 6.1 Authentication
 
-#### `POST /api/v1/auth/login`
-- **Summary**: Citizen OTP / phone-based authentication login
+#### `POST /api/v1/auth/otp/request`
+- **Summary**: Request OTP dispatch for citizen mobile authentication
+- **Headers**: `Content-Type: application/json`
+- **Request Body**:
+```json
+{
+  "phone": "9876543210"
+}
+```
+- **Validation Rules**:
+  - `phone`: Required. Indian mobile format `^(?:\+91)?[6-9]\d{9}$`.
+- **Anti-Enumeration Guarantee**: Always returns `200 {"status": "sent"}` regardless of whether the phone number is registered in the database.
+- **Rate Limits**: 5 requests / 60 seconds per client IP (`login_ip`); 5 requests / 600 seconds per phone (`otp_request_phone`). Returns `429 Too Many Requests` with `Retry-After`.
+- **Response** (`200 OK`):
+```json
+{
+  "status": "sent"
+}
+```
+
+#### `POST /api/v1/auth/otp/verify`
+- **Summary**: Verify citizen OTP and return authenticated session token
 - **Headers**: `Content-Type: application/json`
 - **Request Body**:
 ```json
@@ -261,21 +282,30 @@ Categorization of public healthcare institutions:
   "otp": "123456"
 }
 ```
+- **Validation Rules**:
+  - `phone`: Required. Indian mobile format `^(?:\+91)?[6-9]\d{9}$`.
+  - `otp`: Required string (4-10 characters; in demo mode fixed to `123456`).
+- **Brute-Force & Lockout Policy**:
+  - 5 failed OTP attempts lock that phone number for 5 minutes (300s).
+  - Returns `429 Too Many Requests` with `Retry-After` header when locked.
+  - Successful verification resets the failed attempts counter.
+  - Returns generic `401 Unauthorized` (`Invalid phone number or OTP`) on incorrect OTP or unknown phone number without distinguishing between them.
 - **Response** (`200 OK`):
 ```json
 {
-  "token": "tok_citizen_9876543210_a1b2c3d4",
-  "citizen": {
-    "id": 1,
-    "full_name": "Aarav Gowda",
-    "phone": "9876543210",
-    "pincode": "560001",
-    "preferred_lang": "kn",
-    "created_at": "2026-11-20T09:00:00Z"
-  },
-  "expires_at": "2026-11-26T16:30:00Z"
+  "token": "cit:1:1764390000:signature",
+  "citizen_id": 1,
+  "token_type": "bearer",
+  "name": "Aarav Gowda",
+  "phone": "9876543210",
+  "preferred_lang": "kn",
+  "expires_at": "2026-11-30T10:00:00+00:00"
 }
 ```
+
+#### `POST /api/v1/auth/login`
+- **Summary**: Backward-compatible alias for `POST /api/v1/auth/otp/verify`.
+- Identical request schema, response schema, validation, rate limits, and lockout behaviors.
 
 ---
 
@@ -764,9 +794,9 @@ All routes below accept either `X-Officer-Token: <token>` (issued by `POST /api/
 ### 6.9 Health & Diagnostics Endpoints
 
 - `GET /health` and `GET /api/v1/health`: Basic health liveness check returning `{"status": "ok"}`.
-- `GET /api/v1/health/live`: Kubernetes liveness probe endpoint returning `{"status": "live"}`.
+- `GET /api/v1/health/live`: Unauthenticated platform liveness probe (used by Render, Kubernetes, Docker health checks) returning `{"status": "live"}` without evaluating database connectivity. Bypasses site access gating unconditionally.
 - `GET /health/ready` and `GET /api/v1/health/ready`: Kubernetes readiness probe verifying active database connection (`SELECT 1`), background task registry, and call sweeper status. Returns `503 Service Unavailable` with structured error envelope if the database is unreachable.
-- `GET /api/v1/health/deps`: Platform dependencies, model configurations, and non-sensitive key status (requires `X-Officer-Key`).
+- `GET /api/v1/health/deps`: Platform dependencies, model configurations, non-sensitive key status, and daily cost guard usage statistics (requires `X-Officer-Key`).
 - `POST /api/v1/demo/reset`: Reset and reseed demo database with fresh profiles and documents (requires `X-Officer-Key`, only allowed when `DEMO_MODE=true`).
 - `GET /api/v1/demo/personas`: List seeded demo personas corresponding to each target outcome.
 
@@ -779,8 +809,9 @@ GovAI enforces multi-layered defense-in-depth security guardrails designed for h
 #### 1. Rate Limiting & Abuse Prevention
 - **Algorithm**: Thread-safe in-memory sliding window rate limiter with automated stale-key eviction.
 - **Configurable**: Toggled via `RATE_LIMIT_ENABLED` (default `true`). Supports reverse-proxy IP resolution via `TRUST_PROXY` (default `false`).
-- **Enforced Tiers (per minute)**:
-  - `POST /api/v1/auth/login`: 5 requests per IP **and** 5 requests per phone number.
+- **Enforced Tiers**:
+  - `POST /api/v1/auth/otp/request`: 5 requests per IP (60s) **and** 5 requests per phone number (600s).
+  - `POST /api/v1/auth/otp/verify` & `POST /api/v1/auth/login`: 5 requests per IP (60s) **and** 5 requests per phone number (60s).
   - `POST /api/v1/assist`: 30 requests per citizen.
   - `POST /api/v1/voice/turn` & mid-call document upload: 20 requests per citizen (WebSocket connection: 20 turns per minute per citizen).
   - `POST /api/v1/documents/verify`: 10 requests per citizen.
@@ -810,7 +841,7 @@ GovAI enforces multi-layered defense-in-depth security guardrails designed for h
 
 ## 7. Interactive Flows (Mermaid Sequence Diagrams)
 
-### Flow 1: Phone Login -> Token -> Profile
+### Flow 1: Phone Login -> OTP -> Token -> Profile
 ```mermaid
 sequenceDiagram
     autonumber
@@ -820,12 +851,15 @@ sequenceDiagram
     participant DB as SQLite DB
 
     Citizen->>UI: Enter Phone Number (e.g. 9876543210)
-    UI->>API: POST /api/v1/auth/login { phone: "9876543210" }
+    UI->>API: POST /api/v1/auth/otp/request { phone: "9876543210" }
+    API-->>UI: 200 OK { status: "sent" }
+    Citizen->>UI: Enter OTP (123456)
+    UI->>API: POST /api/v1/auth/otp/verify { phone: "9876543210", otp: "123456" }
     API->>DB: Query Citizen by Phone
     DB-->>API: Citizen Record (id=1, name="Aarav Gowda")
     API->>API: Generate Citizen Session Token (TTL 30m)
-    API-->>UI: 200 OK { token, citizen, expires_at }
-    UI->>UI: Store X-Citizen-Token in Local/Session Storage
+    API-->>UI: 200 OK { token, citizen_id, name, phone, preferred_lang, expires_at }
+    UI->>UI: Store X-Citizen-Token & session in Storage
     UI->>API: GET /api/v1/citizens/1/vault (with X-Citizen-Token)
     API-->>UI: 200 OK { citizen, documents }
 ```

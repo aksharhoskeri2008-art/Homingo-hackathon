@@ -1,6 +1,11 @@
 // JANASEVA AI - Karnataka Shop & Commercial Establishments Registration
 import { apiFetch, getSession, idempotencyKey } from '../api.js';
-import { renderStatusBadge } from '../format.js';
+import {
+    renderStatusBadge,
+    formatCriterionExpected,
+    formatCriterionActual,
+    resolveCriterionSource,
+} from '../format.js';
 import { renderErrorPanel, showLoading, hideLoading } from '../ui.js';
 import { getLang, t } from '../i18n.js';
 import { loadSchemeMeta, schemeTitle, schemeDescription } from '../scheme_meta.js';
@@ -8,6 +13,7 @@ import { loadSchemeMeta, schemeTitle, schemeDescription } from '../scheme_meta.j
 let allShopSchemes = [];
 let activeScheme = null;
 let verifiedDocTypes = new Set();
+let vaultDocuments = [];
 
 document.addEventListener('DOMContentLoaded', async () => {
     const session = getSession();
@@ -42,6 +48,7 @@ async function loadInitialData(citizenId, lang) {
 
         // Collect verified documents from vault
         verifiedDocTypes.clear();
+        vaultDocuments = (vaultRes && Array.isArray(vaultRes.documents)) ? vaultRes.documents : [];
         if (vaultRes && Array.isArray(vaultRes.documents)) {
             vaultRes.documents.forEach(doc => {
                 if (doc.status === 'VERIFIED') {
@@ -414,7 +421,8 @@ function renderEligibilityResult(res, citizenId, formData, lang) {
         cardBox.appendChild(explanationBox);
 
         // Render criteria pass breakdown
-        if (Array.isArray(res.criteria) && res.criteria.length > 0) {
+        const criteriaList = (res.details?.criteria_results || res.criteria || []);
+        if (Array.isArray(criteriaList) && criteriaList.length > 0) {
             const criteriaSection = document.createElement('div');
             criteriaSection.className = 'criteria-breakdown mt-3';
 
@@ -423,26 +431,45 @@ function renderEligibilityResult(res, citizenId, formData, lang) {
             critTitle.textContent = 'Evaluation Criteria Breakdown:';
             criteriaSection.appendChild(critTitle);
 
-            const critList = document.createElement('ul');
-            critList.className = 'mt-2 mb-3 list-unstyled';
+            const critUl = document.createElement('ul');
+            critUl.className = 'mt-2 mb-3 list-unstyled';
 
-            res.criteria.forEach(c => {
+            criteriaList.forEach(c => {
                 const li = document.createElement('li');
-                li.className = 'd-flex align-items-center gap-2 mb-1';
+                li.className = 'd-flex align-items-start gap-2 mb-2 p-2 border rounded bg-white';
                 li.style.fontSize = '0.85rem';
 
                 const icon = document.createElement('span');
-                icon.textContent = c.passed ? '✅' : '❌';
+                icon.textContent = c.passed ? '✓' : '✕';
+                icon.style.color = c.passed ? '#15803d' : '#b91c1c';
+                icon.style.fontWeight = 'bold';
+                icon.style.fontSize = '1rem';
 
-                const reason = document.createElement('span');
-                reason.textContent = `${c.reason || c.field} (Value: ${c.actual_value !== undefined ? c.actual_value : 'Provided'})`;
+                const content = document.createElement('div');
+                const fieldTitle = document.createElement('strong');
+                fieldTitle.textContent = (c.field || 'Criterion').replace(/_/g, ' ').toUpperCase();
+
+                const meta = document.createElement('div');
+                meta.className = 'text-muted small';
+                const reqStr = formatCriterionExpected(c.expected, c.field);
+                const actStr = formatCriterionActual(c.actual, c.field);
+                const sourceStr = resolveCriterionSource(c, vaultDocuments);
+
+                let text = `Requirement: ${reqStr} • Actual: ${actStr} • Source: ${sourceStr}`;
+                if (c.reason) {
+                    text += ` • ${c.reason}`;
+                }
+                meta.textContent = text;
+
+                content.appendChild(fieldTitle);
+                content.appendChild(meta);
 
                 li.appendChild(icon);
-                li.appendChild(reason);
-                critList.appendChild(li);
+                li.appendChild(content);
+                critUl.appendChild(li);
             });
 
-            criteriaSection.appendChild(critList);
+            criteriaSection.appendChild(critUl);
             cardBox.appendChild(criteriaSection);
         }
 
@@ -476,6 +503,7 @@ function setupApplyButton(citizenId, formData, lang) {
                 body: {
                     citizen_id: citizenId,
                     scheme_code: activeScheme.code,
+                    domain: activeScheme.domain || 'shop',
                     form_data: formData,
                 },
             });

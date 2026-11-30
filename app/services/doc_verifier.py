@@ -8,6 +8,7 @@ from google import genai
 from google.genai import types
 
 from app.core.config import get_settings
+from app.core.cost_guard import cost_guard
 from app.services.gemini_resilience import call_with_resilience
 from app.schemas.vault_fields import CANONICAL_ALL_FIELDS, CANONICAL_REQUIRED_FIELDS
 
@@ -214,6 +215,18 @@ async def extract_document_fields(
             filename=filename,
         )
 
+    if not cost_guard.can_call_llm():
+        logger.info(
+            "CostGuard: LLM_DAILY_CALL_LIMIT reached (%d calls today); falling back to offline deterministic extraction",
+            cost_guard.get_stats()["llm_calls_today"],
+        )
+        return _get_mock_extraction(
+            doc_type=doc_type,
+            phone=phone,
+            full_name=full_name,
+            filename=filename,
+        )
+
     if not api_key and not settings.DEMO_MODE:
         return {
             "fields": {},
@@ -252,6 +265,7 @@ async def extract_document_fields(
                 ),
             )
 
+        cost_guard.record_llm_call()
         response = await call_with_resilience(
             _do_generate,
             purpose="extraction",

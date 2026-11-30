@@ -1,3 +1,10 @@
+from app.schemas.auth import (
+    LoginRequest,
+    LoginResponse,
+    OTPRequest,
+    OTPRequestResponse,
+    OTPVerifyRequest,
+)
 from app.schemas.application import (
     ApplicationCreate,
     ApplicationDomain,
@@ -125,4 +132,9 @@ __all__ = [
     "MidCallDocResult",
     "MidCallEligibilitySnapshot",
     "MidCallDocUploadResponse",
+    "OTPRequest",
+    "OTPRequestResponse",
+    "OTPVerifyRequest",
+    "LoginRequest",
+    "LoginResponse",
 ]

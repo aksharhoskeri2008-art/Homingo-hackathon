@@ -22,6 +22,11 @@ Open **`http://localhost:8000/`** in any modern web browser.
 | **Rajesh Kumar** | `9876543214` | OTP `123456` | Senior citizen (Aadhaar, Income ₹2.5L > ₹1.5L BPL limit). Routes to manual departmental officer review. |
 | **Kavitha Murugan** | `9876543212` | OTP `123456` | Small business owner (Aadhaar, Commercial Lease). Shops Act registration with self-declared assertions. |
 | **David Fernandes** | `9876543213` | OTP `123456` | Citizen booking a consultation at a nearby primary health center in Bangalore. |
+| **Priya Reddy** | `9876543215` | OTP `123456` | College student (Telugu preferred, Marksheet 92%, Income ₹80k). Auto-approved post-matric scholarship & Telugu voice flow. |
+| **Mohammed Irfan** | `9876543216` | OTP `123456` | Senior citizen (Age 66, Kannada, Income ₹90k, 25yr resident). Auto-approved for Senior Pension & BPL Ration. |
+| **Anita Desai** | `9876543217` | OTP `123456` | Brand new citizen (Hindi preferred, 0 verified documents). Clean onboarding walkthrough & live document upload. |
+| **Suresh Babu** | `9876543218` | OTP `123456` | Borderline applicant (Kannada, Income ₹1,50,001 - exactly ₹1 above ceiling). Triggers explainable officer review. |
+| **Fatima Begum** | `9876543219` | OTP `123456` | Document name mismatch applicant. Income certificate sent to officer review desk; auto-approves once vetted. |
 | **Officer K. Raman** | `Officer K. Raman` | `dev-officer-password` | Departmental verification desk officer performing statutory scrutiny and approvals. |
 
 ---
@@ -33,11 +38,11 @@ Demonstrate **CitizenVault** where credentials are verified once and reused acro
 
 ### Walkthrough Steps
 1. Navigate to `http://localhost:8000/login` (or click **Sign In** in the navbar).
-2. Enter Aarav Gowda's mobile number: `9876543210` and click **Send OTP** (or click the one-click demo pill *Aarav Gowda*).
+2. Enter Aarav Gowda's mobile number: `9876543210` (or for a completely empty vault onboarding experience, select **Anita Desai** `9876543217`) and click **Send OTP** (or click the one-click demo pill).
 3. Enter OTP `123456` and click **Verify & Sign In**.
-4. You are routed to the **Dashboard** (`/dashboard`). Observe the verified identity badge and profile summary.
+4. You are routed to the **Dashboard** (`/dashboard`). Observe the verified identity badge and profile summary (for Anita, vault shows 0 documents and scheme checks return `MISSING_DOCS`).
 5. Click **Document Vault** (`/documents`):
-   - Notice the three verified credentials:
+   - For Aarav, notice the three verified credentials:
      - **Aadhaar Card**: Masked display (`XXXX-XXXX-4321`), gender, DOB, 99% OCR confidence.
      - **Income Certificate**: `₹1,20,000 / year`, valid through 2027, issued by Tahsildar Bengaluru North.
      - **Domicile Certificate**: 18 years residency in Karnataka.
@@ -55,9 +60,9 @@ Demonstrate deterministic eligibility evaluation, idempotent application submiss
 ### Walkthrough Steps
 1. In the navigation bar, click **Welfare Schemes** (`/schemes`).
 2. Filter by domain tabs: **All**, **Welfare**, **Scholarships**, **Commercial & Trade**.
-3. Select **RATION_BPL** (Karnataka Antyodaya / BPL Food Security Scheme) or **HOUSING_SUBSIDY**.
+3. Select **RATION_BPL** (Karnataka Antyodaya / BPL Food Security Scheme) or **HOUSING_SUBSIDY** (or select **POST_MATRIC_MERIT** under **Priya Reddy** `9876543215` / **PENSION_SENIOR** under **Mohammed Irfan** `9876543216`).
 4. Click **Check My Eligibility**:
-   - The system checks required documents in Aarav's vault.
+   - The system checks required documents in the citizen's vault.
    - Shows rule breakdown:
      - `Income <= ₹1,50,000` &rarr; **Passed** (Vault: ₹1,20,000)
      - `Karnataka Resident >= 5 years` &rarr; **Passed** (Vault: 18 years)
@@ -82,8 +87,8 @@ Demonstrate low-latency, bilingual voice conversation with Gemini function-calli
 ### Walkthrough Steps
 1. Click the floating microphone / assistant icon in the bottom-right corner of any citizen page to open the **AI Assistant Drawer**.
 2. **Chat Mode**:
-   - Type in English, Hindi, or Kannada: *"Apply for housing subsidy"* or *"ಹೌಸಿಂಗ್ ಸಬ್ಸಿಡಿ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ"*.
-   - The assistant asks for confirmation: *"Are you sure you want to apply for Housing Subsidy Scheme?"*
+   - Type in English, Hindi, Kannada, or Telugu (e.g. login as **Priya Reddy** `9876543215` for Telugu): *"Apply for post matric scholarship"* or *"స్కాలర్‌షిప్ కోసం దరఖాస్తు చేయండి"*.
+   - The assistant asks for confirmation: *"Are you sure you want to apply for Post-Matric Merit Scholarship?"*
    - Click the **Yes** button or type *"yes"*.
    - An application card is generated with direct link to the new application dossier.
 3. **Voice Mode (WebSocket)**:
@@ -141,9 +146,9 @@ Demonstrate administrative scrutiny, source-document OCR inspection, mandatory r
    - Priority review queue preview.
 4. Click **Review Queue** (`/officer/queue`):
    - Filter by status (`OFFICER_REVIEW`), domain (`welfare`), or sort by oldest first.
-   - Select Rajesh Kumar's application (`APP-DEMO-REVIEW-02` or newly submitted dossier) &rarr; click **Review Dossier &rarr;**.
+   - Select Rajesh Kumar's application (`APP-DEMO-REVIEW-02`) or Suresh Babu's borderline application (`9876543218`, income ₹1,50,001) &rarr; click **Review Dossier &rarr;**.
 5. **Dossier Scrutiny (`/officer/applications/{ref_no}`)**:
-   - **Document Criteria**: Inspect income certificate flag (`₹2,50,000` exceeding BPL limit, flagged for officer discretion).
+   - **Document Criteria**: Inspect income certificate flag (`₹2,50,000` or `₹1,50,001` exceeding BPL limit by ₹1, flagged for officer discretion).
    - **Source Document Inspection**: Inspect OCR confidence score (95%), warnings, and anti-tamper hashes.
    - **Self-Declared Claims**: Separated with `⚠️ Verify Manually (Officer Scrutiny Required)`.
    - **Channel Metadata**: Displays submission channel (`online` or `voice`) with conversation transcript snippet.
@@ -152,6 +157,6 @@ Demonstrate administrative scrutiny, source-document OCR inspection, mandatory r
    - Click **Reject Application**: Notice that the confirmation button is disabled until mandatory justification remarks are entered.
    - Click **Request Documents**: Checkboxes allow requesting missing documents (e.g. `income`, `caste`) with custom notification message to the citizen.
 7. **Document Review Desk (`/officer/documents`)**:
-   - Inspect pending certificates with OCR preview and Approve/Reject controls.
+   - Inspect pending certificates with OCR preview and Approve/Reject controls (e.g. review **Fatima Begum** `9876543219` income certificate where name similarity scored below 0.85 threshold; once approved by officer, her scheme re-evaluates to `AUTO_APPROVED`).
 8. **Voice Calls & Transcripts Desk (`/officer/calls`)**:
    - Review call sessions, citizen speech bubbles, and automated LLM case summaries with structured action items.

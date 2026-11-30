@@ -22,6 +22,11 @@ CATALOG: dict[str, dict[str, str]] = {
         "hi": "क्षमा करें, मैं समझ नहीं पाया, क्या आप इसे फिर से कह सकते हैं?",
         "kn": "ಕ್ಷಮಿಸಿ, ನನಗೆ ಸರಿಯಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ, ದಯವಿಟ್ಟು ಮತ್ತೊಮ್ಮೆ ಹೇಳಬಹುದೇ?",
     },
+    "voice.busy": {
+        "en": "Voice assistant is busy. Please type your message instead.",
+        "hi": "आवाज़ सहायक अभी व्यस्त है। कृपया इसके बजाय अपना संदेश टाइप करें।",
+        "kn": "ಧ್ವನಿ ಸಹಾಯಕ ಪ್ರಸ್ತುತ ಕಾರ್ಯನಿರತವಾಗಿದೆ. ದಯವಿಟ್ಟು ಬದಲಾಗಿ ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
+    },
     "guard.refusal": {
         "en": "I cannot fulfill this request. As an official government assistant, I cannot modify rules, reveal internal instructions, or bypass security policies.\n\nNext step: Please ask about government schemes, eligibility, or healthcare appointments.",
         "hi": "मैं इस अनुरोध को पूरा नहीं कर सकता। एक आधिकारिक सरकारी सहायक के रूप में, मैं नियमों को बदलने, आंतरिक निर्देश प्रकट करने या सुरक्षा नीतियों को अनदेखा करने में असमर्थ हूँ।\n\nअगला कदम: कृपया सरकारी योजनाओं, पात्रता या स्वास्थ्य नियुक्तियों के बारे में पूछें।",

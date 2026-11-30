@@ -152,6 +152,42 @@ class RateLimiter:
             remaining = max(0, limit - len(valid))
             return True, remaining, 0
 
+    def check_limit(
+        self,
+        name: str,
+        key: str,
+        limit: int,
+        window_seconds: int = 60,
+    ) -> tuple[bool, int, int]:
+        """Check sliding window limit without recording a timestamp.
+
+        Returns:
+            (allowed: bool, remaining: int, retry_after: int)
+        """
+        now = self.get_time()
+        with self._lock:
+            self._cleanup_stale_keys_locked(now)
+
+            bucket_key = (name, key)
+            timestamps = self._buckets[bucket_key]
+            valid = [t for t in timestamps if now - t < window_seconds]
+
+            if len(valid) >= limit:
+                oldest = min(valid)
+                retry_after = max(1, int(window_seconds - (now - oldest) + 0.999))
+                self._buckets[bucket_key] = valid
+                return False, 0, retry_after
+
+            remaining = max(0, limit - len(valid))
+            return True, remaining, 0
+
+    def record_hit(self, name: str, key: str) -> None:
+        """Record an event timestamp into the sliding window bucket."""
+        now = self.get_time()
+        with self._lock:
+            bucket_key = (name, key)
+            self._buckets[bucket_key].append(now)
+
     def check_phone_lockout(self, phone: str) -> Optional[int]:
         """Check if phone number is locked due to repeated failed logins.
 
@@ -190,6 +226,7 @@ class RateLimiter:
         with self._lock:
             self._failed_logins.pop(phone, None)
             self._phone_lockouts.pop(phone, None)
+            self._buckets.pop(("login_failed_phone", f"phone:{phone}"), None)
 
     def check_officer_global_cooldown(self) -> Optional[int]:
         """Check if officer login is globally in cooldown (20 failures in 10m locks for 2m).

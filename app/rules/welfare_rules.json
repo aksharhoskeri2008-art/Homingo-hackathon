@@ -4,7 +4,7 @@
     "name": "Senior Citizen Monthly Social Security Pension",
     "domain": "welfare",
     "required_docs": ["aadhaar", "income", "domicile"],
-    "user_inputs": ["employee_count", "commercial_zone"],
+    "user_inputs": [],
     "criteria": [
       {
         "field": "annual_income",
@@ -37,7 +37,7 @@
     "name": "Priority Household Antyodaya BPL Food Security Card",
     "domain": "welfare",
     "required_docs": ["aadhaar", "income"],
-    "user_inputs": ["employee_count", "commercial_zone"],
+    "user_inputs": [],
     "criteria": [
       {
         "field": "annual_income",
@@ -58,7 +58,7 @@
     "name": "Pradhan Mantri Awas Yojana Urban Housing Assistance",
     "domain": "welfare",
     "required_docs": ["aadhaar", "income", "domicile"],
-    "user_inputs": ["employee_count", "commercial_zone"],
+    "user_inputs": [],
     "criteria": [
       {
         "field": "annual_income",

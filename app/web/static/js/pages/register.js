@@ -141,17 +141,18 @@ document.addEventListener('DOMContentLoaded', () => {
                     role: 'citizen',
                     token: res.token,
                     citizen_id: res.citizen_id,
-                    name: res.name,
-                    phone: res.phone,
-                    lang: getLanguage(),
+                    name: res.name || null,
+                    phone: res.phone || null,
+                    lang: res.preferred_lang || getLanguage(),
                     exp: res.expires_at,
                 });
 
-                showToast('Welcome to Janaseva AI, ' + res.name + '!', 'success');
+                const welcomeMsg = res.name ? `Welcome to Janaseva AI, ${res.name}!` : 'Welcome to Janaseva AI!';
+                showToast(welcomeMsg, 'success');
                 window.location.href = '/dashboard';
             } catch (err) {
                 if (err.status === 401) {
-                    if (regOtpError) regOtpError.textContent = 'Invalid OTP code. Please try again.';
+                    if (regOtpError) regOtpError.innerHTML = 'Invalid phone number or OTP. New here? <a href="/register">Register</a>';
                 } else if (err.status === 429) {
                     if (regOtpError) regOtpError.textContent = err.message || 'Account locked.';
                 } else {

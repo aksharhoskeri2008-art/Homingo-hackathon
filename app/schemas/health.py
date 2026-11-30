@@ -28,3 +28,7 @@ class HealthDepsResponse(BaseModel):
         default_factory=dict,
         description="Circuit breaker status for Gemini resilience (state, failure_count, is_available)",
     )
+    cost_guard: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Daily cost guard stats for LLM and voice limits and usage",
+    )

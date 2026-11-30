@@ -18,6 +18,7 @@ from app.core.guardrails import detect_injection, is_output_unsafe, sanitize_inp
 from app.core.logging import get_request_id
 from app.core.pii import mask_pii
 import app.db.session as db_session
+from app.core.cost_guard import cost_guard
 from app.models.entities import (
     Application,
     AssistSession,
@@ -2446,21 +2447,27 @@ class AssistService:
 
         # Try Gemini function calling first if API key is provided and not in DEMO_MODE
         if self.settings.GEMINI_API_KEY and not self.settings.DEMO_MODE:
-            try:
-                res = await self._gemini_function_calling_turn(
-                    db=db,
-                    citizen=citizen,
-                    message=message,
-                    lang=effective_lang,
-                    session_obj=session_obj,
+            if not cost_guard.can_call_llm():
+                logger.info(
+                    "CostGuard: LLM_DAILY_CALL_LIMIT reached (%d calls today); falling back to deterministic mode",
+                    cost_guard.get_stats()["llm_calls_today"],
                 )
-                if res:
-                    return res
-            except Exception as e:
-                logger.warning(
-                    "Gemini assist turn encountered error, falling back to deterministic mode: %s",
-                    sanitize_text(str(e)),
-                )
+            else:
+                try:
+                    res = await self._gemini_function_calling_turn(
+                        db=db,
+                        citizen=citizen,
+                        message=message,
+                        lang=effective_lang,
+                        session_obj=session_obj,
+                    )
+                    if res:
+                        return res
+                except Exception as e:
+                    logger.warning(
+                        "Gemini assist turn encountered error, falling back to deterministic mode: %s",
+                        sanitize_text(str(e)),
+                    )
 
         # Deterministic scripted fallback
         res = await self._deterministic_fallback_turn(
@@ -2645,6 +2652,7 @@ class AssistService:
                     config=config,
                 )
 
+            cost_guard.record_llm_call()
             response = await call_with_resilience(
                 _do_generate,
                 purpose="chat",

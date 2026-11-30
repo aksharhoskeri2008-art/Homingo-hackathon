@@ -11,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.cost_guard import cost_guard
 from app.core.rate_limit import rate_limit
 from app.core.security import require_officer_key
 from app.db.session import get_db
@@ -150,4 +151,5 @@ async def get_health_deps() -> HealthDepsResponse:
             "google-genai": google_genai_version,
         },
         gemini_circuit_breaker=get_circuit_breaker().get_state(),
+        cost_guard=cost_guard.get_stats(),
     )
