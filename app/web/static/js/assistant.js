@@ -554,29 +554,366 @@ async function handleMidCallUpload(e) {
 }
 
 // ---------------------------------------------------------------------------
-// Chat Drawer Operations (POST /api/v1/assist)
+// Persistent JanaSeva Voice Assistant (SpeechRecognition + MediaRecorder + TTS)
 // ---------------------------------------------------------------------------
+
+const VOICE_LANG_KEY = 'govai.voice_lang';
+const VOICE_MUTED_KEY = 'govai.voice_muted';
+const VOICE_HISTORY_KEY = 'govai.voice_history';
+const VOICE_DRAWER_OPEN_KEY = 'govai.voice_drawer_open';
+const VOICE_PENDING_ACTION_KEY = 'govai.voice_pending_action';
+
+let activeVoiceLang = 'en-IN';
+let isTtsMuted = false;
+let speechRecognition = null;
+let isListening = false;
+let mediaRecorder = null;
+let recordedChunks = [];
+let fallbackStream = null;
+let isRecordingFallback = false;
+
+function mapPageLangToVoiceLang(pageLang) {
+    if (pageLang === 'kn') return 'kn-IN';
+    if (pageLang === 'hi') return 'hi-IN';
+    return 'en-IN';
+}
+
+function getStoredVoiceLang() {
+    try {
+        const saved = sessionStorage.getItem(VOICE_LANG_KEY);
+        if (saved && ['en-IN', 'kn-IN', 'hi-IN'].includes(saved)) {
+            return saved;
+        }
+    } catch {}
+    return mapPageLangToVoiceLang(getLanguage());
+}
+
+function setActiveVoiceLang(lang) {
+    if (!['en-IN', 'kn-IN', 'hi-IN'].includes(lang)) return;
+    activeVoiceLang = lang;
+    try {
+        sessionStorage.setItem(VOICE_LANG_KEY, lang);
+    } catch {}
+    document.querySelectorAll('[data-voice-lang]').forEach(btn => {
+        if (btn.getAttribute('data-voice-lang') === lang) {
+            btn.classList.add('active');
+        } else {
+            btn.classList.remove('active');
+        }
+    });
+    if (voiceSocket && voiceSocket.readyState === WebSocket.OPEN && isVoiceAuthenticated) {
+        voiceSocket.send(JSON.stringify({ type: 'set_lang', lang: lang.split('-')[0] }));
+    }
+}
+
+function setDrawerStatus(text, isListeningState = false) {
+    const label = document.getElementById('drawerStatusLabel');
+    const dot = document.getElementById('drawerStatusDot');
+    if (label) label.textContent = text;
+    if (dot) {
+        dot.style.background = isListeningState ? '#f59e0b' : '#22c55e';
+    }
+}
+
+function updateListeningBar(visible, title = 'Listening...', interim = '') {
+    const bar = document.getElementById('voiceListeningBar');
+    const titleEl = document.getElementById('listeningStatusTitle');
+    const interimEl = document.getElementById('listeningInterimText');
+    const micBtn = document.getElementById('chatLaunchVoiceBtn');
+    if (bar) bar.style.display = visible ? 'flex' : 'none';
+    if (titleEl) titleEl.textContent = title;
+    if (interimEl) interimEl.textContent = interim || 'Speak naturally in your selected language';
+    if (micBtn) {
+        if (visible) micBtn.classList.add('recording');
+        else micBtn.classList.remove('recording');
+    }
+}
+
+function updateTtsButtonUI() {
+    const btn = document.getElementById('ttsMuteToggleBtn');
+    const icon = document.getElementById('ttsMuteIcon');
+    if (btn) {
+        if (isTtsMuted) btn.classList.add('muted');
+        else btn.classList.remove('muted');
+        btn.title = isTtsMuted ? 'Unmute Voice Output' : 'Mute / Stop Speaking';
+    }
+    if (icon) {
+        icon.textContent = isTtsMuted ? '🔇' : '🔊';
+    }
+}
+
+function stopSpeaking() {
+    try {
+        if (typeof window !== 'undefined' && window.speechSynthesis) {
+            window.speechSynthesis.cancel();
+        }
+    } catch {}
+}
+
+function speakText(text, langCode) {
+    if (isTtsMuted || !text) return;
+    try {
+        if (typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
+            return;
+        }
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        const targetLang = langCode || activeVoiceLang || 'en-IN';
+        utterance.lang = targetLang;
+        utterance.rate = 1.0;
+
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        if (Array.isArray(voices) && voices.length > 0) {
+            const prefix = targetLang.split('-')[0].toLowerCase();
+            const exact = voices.find(v => (v.lang || '').toLowerCase() === targetLang.toLowerCase());
+            const partial = voices.find(v => (v.lang || '').toLowerCase().startsWith(prefix));
+            if (exact || partial) {
+                utterance.voice = exact || partial;
+            }
+        }
+        window.speechSynthesis.speak(utterance);
+    } catch {
+        // Ignore TTS unsupported environments gracefully
+    }
+}
+
+function saveMessageToHistory(role, text) {
+    try {
+        const raw = sessionStorage.getItem(VOICE_HISTORY_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        const next = Array.isArray(list) ? list.slice(-19) : [];
+        next.push({ role, text });
+        sessionStorage.setItem(VOICE_HISTORY_KEY, JSON.stringify(next));
+    } catch {}
+}
+
+function restoreVoiceHistory() {
+    try {
+        const raw = sessionStorage.getItem(VOICE_HISTORY_KEY);
+        if (!raw) return;
+        const list = JSON.parse(raw);
+        if (!Array.isArray(list) || list.length === 0) return;
+        const feed = document.getElementById('chatMessages');
+        if (!feed) return;
+        list.forEach(item => {
+            if (item && item.text) {
+                appendChatMessage(item.role === 'user' ? 'user' : 'assistant', item.text, false);
+            }
+        });
+    } catch {}
+}
+
+function normalizePathname(rawPath) {
+    const clean = (rawPath || '/').split('?')[0].replace(/\/+$/, '') || '/';
+    if (clean === '/shop-registration') return '/shop';
+    if (clean === '/welfare-schemes') return '/schemes';
+    return clean;
+}
+
+function waitForElement(selector, timeoutMs = 3000) {
+    return new Promise((resolve) => {
+        const existing = document.querySelector(selector);
+        if (existing) {
+            resolve(existing);
+            return;
+        }
+        const started = Date.now();
+        const timer = setInterval(() => {
+            const el = document.querySelector(selector);
+            if (el || (Date.now() - started) >= timeoutMs) {
+                clearInterval(timer);
+                resolve(el || null);
+            }
+        }, 100);
+    });
+}
+
+function highlightVoiceField(el) {
+    if (!el) return;
+    el.classList.add('voice-field-highlight');
+    setTimeout(() => {
+        el.classList.remove('voice-field-highlight');
+    }, 3500);
+}
+
+async function applyPageFormAction(action) {
+    if (!action || typeof action !== 'object') return;
+    const fields = action.fields && typeof action.fields === 'object' ? action.fields : {};
+    const currentPath = normalizePathname(window.location.pathname);
+    const targetRoute = normalizePathname(action.route || currentPath);
+
+    if (targetRoute === '/shop' && currentPath === '/shop') {
+        await waitForElement('#shopSchemesList .shop-scheme-card');
+        if (fields.scheme_code) {
+            const radio = document.getElementById(`scheme_${fields.scheme_code}`);
+            if (radio) {
+                const card = radio.closest('.shop-scheme-card') || radio;
+                card.click();
+                highlightVoiceField(card);
+            }
+        }
+        await waitForElement('#dynamicFormFieldsContainer input');
+
+        if (fields.shop_name) {
+            const nameInput = document.getElementById('input_shop_name');
+            if (nameInput) {
+                nameInput.value = String(fields.shop_name);
+                nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+                highlightVoiceField(nameInput);
+            }
+        }
+        if (fields.employee_count !== undefined && fields.employee_count !== null) {
+            const empInput = document.getElementById('input_employee_count');
+            if (empInput) {
+                empInput.value = String(fields.employee_count);
+                empInput.dispatchEvent(new Event('input', { bubbles: true }));
+                highlightVoiceField(empInput);
+            }
+        }
+        if (typeof fields.commercial_zone === 'boolean') {
+            const zoneCheck = document.getElementById('input_commercial_zone');
+            if (zoneCheck) {
+                zoneCheck.checked = fields.commercial_zone;
+                zoneCheck.dispatchEvent(new Event('change', { bubbles: true }));
+                highlightVoiceField(zoneCheck.closest('.form-check') || zoneCheck);
+            }
+        }
+
+        const inputsSection = document.getElementById('shopInputsSection');
+        if (inputsSection && Object.keys(fields).length > 0) {
+            inputsSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        if (action.type === 'check_eligibility') {
+            const checkBtn = document.getElementById('checkShopEligibilityBtn');
+            if (checkBtn) checkBtn.click();
+        }
+        return;
+    }
+
+    if (targetRoute === '/schemes' && currentPath === '/schemes') {
+        await waitForElement('#domainTabs');
+        if (fields.domain) {
+            const tab = document.querySelector(`#domainTabs .cat-pill[data-domain="${fields.domain}"]`);
+            if (tab) {
+                tab.click();
+                highlightVoiceField(tab);
+            }
+        }
+        if (fields.search) {
+            const searchInput = document.getElementById('schemeSearchInput');
+            if (searchInput) {
+                searchInput.value = String(fields.search);
+                searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+                highlightVoiceField(searchInput);
+            }
+        }
+        return;
+    }
+
+    if (targetRoute === '/healthcare' && currentPath === '/healthcare') {
+        await waitForElement('#facilitySearchForm');
+        if (fields.specialty) {
+            const specSelect = document.getElementById('specialtySelect');
+            if (specSelect) {
+                specSelect.value = String(fields.specialty);
+                specSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                highlightVoiceField(specSelect);
+            }
+        }
+        if (fields.pincode) {
+            const pinInput = document.getElementById('pincodeInput');
+            if (pinInput) {
+                pinInput.value = String(fields.pincode);
+                pinInput.dispatchEvent(new Event('input', { bubbles: true }));
+                highlightVoiceField(pinInput);
+            }
+        }
+        const searchBtn = document.getElementById('searchFacilitiesBtn');
+        if (searchBtn && (action.type === 'check_eligibility' || Object.keys(fields).length > 0)) {
+            searchBtn.click();
+        }
+    }
+}
+
+async function handleVoiceBrainAction(action) {
+    if (!action || !action.type || action.type === 'none') return;
+    const currentPath = normalizePathname(window.location.pathname);
+    const targetRoute = normalizePathname(action.route || currentPath);
+    const hasFields = action.fields && Object.keys(action.fields).length > 0;
+
+    if (action.type === 'navigate' && targetRoute && targetRoute !== currentPath) {
+        try {
+            sessionStorage.setItem(VOICE_DRAWER_OPEN_KEY, '1');
+            if (hasFields) {
+                sessionStorage.setItem(
+                    VOICE_PENDING_ACTION_KEY,
+                    JSON.stringify({ type: 'fill_form', route: targetRoute, fields: action.fields })
+                );
+            }
+        } catch {}
+        window.location.href = targetRoute;
+        return;
+    }
+
+    await applyPageFormAction(action);
+}
+
+function renderVoiceSuggestions(prompts) {
+    const suggestionsBar = document.getElementById('chatSuggestions');
+    if (!suggestionsBar) return;
+    if (!Array.isArray(prompts) || prompts.length === 0) return;
+
+    suggestionsBar.innerHTML = '';
+    prompts.slice(0, 3).forEach(promptText => {
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = 'suggestion-pill voice-demo-chip';
+        pill.textContent = promptText;
+        pill.addEventListener('click', () => {
+            sendChatMessage(promptText);
+        });
+        suggestionsBar.appendChild(pill);
+    });
+    suggestionsBar.style.display = 'flex';
+}
+
+function applyVoiceConverseResponse(res) {
+    if (res.session_id) {
+        assistSessionId = res.session_id;
+        try {
+            sessionStorage.setItem(ASSIST_SESSION_KEY, res.session_id);
+        } catch {}
+    }
+
+    const replyText = res.reply_text || '';
+    appendChatMessage('assistant', replyText);
+
+    if (Array.isArray(res.suggested_prompts) && res.suggested_prompts.length > 0) {
+        renderVoiceSuggestions(res.suggested_prompts);
+    }
+
+    const spoken = res.spoken_text || replyText;
+    if (spoken) {
+        speakText(spoken, res.language || activeVoiceLang);
+    }
+
+    if (res.action) {
+        handleVoiceBrainAction(res.action);
+    }
+}
 
 async function sendChatMessage(messageText, retryContainer = null) {
     if (!messageText || !messageText.trim()) return;
     const text = messageText.trim();
 
-    const session = getSession();
-    if (!session || session.role !== 'citizen') {
-        window.location.href = '/login';
-        return;
-    }
-
     const messagesFeed = document.getElementById('chatMessages');
     const typingIndicator = document.getElementById('chatTypingIndicator');
     const confirmationBar = document.getElementById('chatConfirmationBar');
-    const suggestionsBar = document.getElementById('chatSuggestions');
     const input = document.getElementById('chatInput');
 
     if (confirmationBar) confirmationBar.style.display = 'none';
-    if (suggestionsBar) suggestionsBar.style.display = 'none';
 
-    // If this is not a retry of a previous failed message, append user message
     if (!retryContainer) {
         appendChatMessage('user', text);
         if (input) input.value = '';
@@ -588,45 +925,214 @@ async function sendChatMessage(messageText, retryContainer = null) {
     if (messagesFeed) messagesFeed.scrollTop = messagesFeed.scrollHeight;
 
     assistSessionId = getOrCreateAssistSessionId();
-    const lang = getLanguage();
+    const currentPage = normalizePathname(window.location.pathname);
 
     try {
-        const res = await apiFetch('/api/v1/assist', {
+        const res = await apiFetch('/api/v1/voice/converse', {
             method: 'POST',
             body: {
-                citizen_id: session.citizen_id,
-                message: text,
-                lang: lang,
+                transcript: text,
+                language: activeVoiceLang,
+                current_page: currentPage,
                 session_id: assistSessionId,
             },
         });
 
         if (typingIndicator) typingIndicator.style.display = 'none';
-
-        if (res.session_id) {
-            assistSessionId = res.session_id;
-            try {
-                sessionStorage.setItem(ASSIST_SESSION_KEY, res.session_id);
-            } catch {}
-        }
-
-        // Render assistant response
-        appendChatMessage('assistant', res.reply || '');
-
-        // Render application card if application_ref returned
-        if (res.application_ref) {
-            appendApplicationCard(res.application_ref);
-        }
-
-        // Handle Suggested Actions & Yes/No Confirmation buttons
-        handleAssistantSuggestions(res.reply, res.suggested_actions, lang);
+        applyVoiceConverseResponse(res);
     } catch (err) {
         if (typingIndicator) typingIndicator.style.display = 'none';
         renderChatRetryBox(text, err);
     }
 }
 
-function appendChatMessage(role, text) {
+async function uploadRecordedAudioBlob(blob, mimeType) {
+    const typingIndicator = document.getElementById('chatTypingIndicator');
+    if (typingIndicator) typingIndicator.style.display = 'flex';
+    setDrawerStatus('Processing audio...');
+
+    assistSessionId = getOrCreateAssistSessionId();
+    const currentPage = normalizePathname(window.location.pathname);
+    const ext = (mimeType || '').includes('wav') ? 'wav' : 'webm';
+
+    try {
+        const formData = new FormData();
+        formData.append('file', blob, `voice_query.${ext}`);
+        formData.append('language', activeVoiceLang);
+        formData.append('current_page', currentPage);
+        formData.append('session_id', assistSessionId);
+
+        const res = await apiFetch('/api/v1/voice/audio', {
+            method: 'POST',
+            formData: formData,
+        });
+
+        if (typingIndicator) typingIndicator.style.display = 'none';
+        setDrawerStatus('Voice & Text Ready');
+
+        if (res.transcript) {
+            appendChatMessage('user', res.transcript);
+        }
+        applyVoiceConverseResponse(res);
+    } catch (err) {
+        if (typingIndicator) typingIndicator.style.display = 'none';
+        setDrawerStatus('Voice & Text Ready');
+        appendChatMessage('assistant', err.message || 'Unable to process audio clip. Please type your request below.');
+    }
+}
+
+function stopFallbackRecorder() {
+    isRecordingFallback = false;
+    updateListeningBar(false);
+    setDrawerStatus('Voice & Text Ready');
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        try {
+            mediaRecorder.stop();
+        } catch {}
+    }
+    if (fallbackStream) {
+        fallbackStream.getTracks().forEach(t => t.stop());
+        fallbackStream = null;
+    }
+}
+
+async function startFallbackMediaRecorder() {
+    if (isRecordingFallback) {
+        stopFallbackRecorder();
+        return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        appendChatMessage('assistant', 'Microphone recording is not supported in this browser. Please type your question or tap a quick command chip.');
+        return;
+    }
+    try {
+        fallbackStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mimeType = MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/webm')
+            ? 'audio/webm'
+            : '';
+        recordedChunks = [];
+        mediaRecorder = mimeType ? new MediaRecorder(fallbackStream, { mimeType }) : new MediaRecorder(fallbackStream);
+
+        mediaRecorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+        };
+        mediaRecorder.onstop = async () => {
+            const actualMime = mediaRecorder?.mimeType || 'audio/webm';
+            const blob = new Blob(recordedChunks, { type: actualMime });
+            if (fallbackStream) {
+                fallbackStream.getTracks().forEach(t => t.stop());
+                fallbackStream = null;
+            }
+            if (blob.size > 0) {
+                await uploadRecordedAudioBlob(blob, actualMime);
+            }
+        };
+
+        isRecordingFallback = true;
+        setDrawerStatus('Recording Audio...', true);
+        updateListeningBar(true, 'Recording voice clip...', 'Tap Stop when finished speaking');
+        mediaRecorder.start();
+    } catch {
+        isRecordingFallback = false;
+        updateListeningBar(false);
+        appendChatMessage('assistant', 'Microphone permission denied or unavailable. You can type your request or tap a quick command chip.');
+    }
+}
+
+function stopSpeechRecognition() {
+    isListening = false;
+    updateListeningBar(false);
+    setDrawerStatus('Voice & Text Ready');
+    if (speechRecognition) {
+        try {
+            speechRecognition.stop();
+        } catch {}
+        speechRecognition = null;
+    }
+}
+
+function toggleVoiceInput() {
+    stopSpeaking();
+
+    if (isListening) {
+        stopSpeechRecognition();
+        return;
+    }
+    if (isRecordingFallback) {
+        stopFallbackRecorder();
+        return;
+    }
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+        startFallbackMediaRecorder();
+        return;
+    }
+
+    try {
+        const rec = new SpeechRec();
+        speechRecognition = rec;
+        rec.lang = activeVoiceLang;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        rec.continuous = false;
+
+        let finalTranscript = '';
+
+        rec.onstart = () => {
+            isListening = true;
+            setDrawerStatus('Listening...', true);
+            updateListeningBar(true, `Listening (${activeVoiceLang})...`, 'Speak naturally...');
+        };
+
+        rec.onresult = (event) => {
+            let interim = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                const text = event.results[i][0]?.transcript || '';
+                if (event.results[i].isFinal) {
+                    finalTranscript += text + ' ';
+                } else {
+                    interim += text;
+                }
+            }
+            updateListeningBar(true, `Listening (${activeVoiceLang})...`, (finalTranscript + interim).trim());
+        };
+
+        rec.onerror = (event) => {
+            const errCode = event?.error || '';
+            isListening = false;
+            speechRecognition = null;
+            updateListeningBar(false);
+            setDrawerStatus('Voice & Text Ready');
+
+            if (errCode === 'not-allowed') {
+                appendChatMessage('assistant', 'Microphone access was denied. Please allow mic access or type your message.');
+            } else if (errCode !== 'aborted' && errCode !== 'no-speech') {
+                // Automatic fallback to MediaRecorder -> /api/v1/voice/audio
+                startFallbackMediaRecorder();
+            }
+        };
+
+        rec.onend = () => {
+            const captured = finalTranscript.trim();
+            isListening = false;
+            speechRecognition = null;
+            updateListeningBar(false);
+            setDrawerStatus('Voice & Text Ready');
+            if (captured) {
+                sendChatMessage(captured);
+            }
+        };
+
+        rec.start();
+    } catch {
+        isListening = false;
+        speechRecognition = null;
+        startFallbackMediaRecorder();
+    }
+}
+
+function appendChatMessage(role, text, persist = true) {
     const feed = document.getElementById('chatMessages');
     if (!feed) return;
 
@@ -643,6 +1149,10 @@ function appendChatMessage(role, text) {
 
     feed.appendChild(msgDiv);
     feed.scrollTop = feed.scrollHeight;
+
+    if (persist) {
+        saveMessageToHistory(role, text);
+    }
 }
 
 function appendApplicationCard(refNo) {
@@ -671,60 +1181,6 @@ function appendApplicationCard(refNo) {
 
     feed.appendChild(cardDiv);
     feed.scrollTop = feed.scrollHeight;
-}
-
-function handleAssistantSuggestions(replyText, suggestedActions, lang) {
-    const confirmationBar = document.getElementById('chatConfirmationBar');
-    const confirmPrompt = document.getElementById('chatConfirmationPrompt');
-    const confirmYesBtn = document.getElementById('chatConfirmYesBtn');
-    const confirmNoBtn = document.getElementById('chatConfirmNoBtn');
-    const suggestionsBar = document.getElementById('chatSuggestions');
-
-    const langConfig = YES_NO_MAP[lang] || YES_NO_MAP.en;
-
-    // Check if the reply is a confirmation question
-    const isQuestion = replyText && (replyText.includes('?') || replyText.includes('ಸಲ್ಲಿಸಬೇಕೇ') || replyText.includes('स्वीकृत करें'));
-
-    if (isQuestion && confirmationBar && confirmYesBtn && confirmNoBtn) {
-        confirmYesBtn.textContent = langConfig.yesLabel;
-        confirmNoBtn.textContent = langConfig.noLabel;
-        if (confirmPrompt) confirmPrompt.textContent = 'Please confirm:';
-
-        // Clear existing listeners by replacing clone
-        const newYes = confirmYesBtn.cloneNode(true);
-        const newNo = confirmNoBtn.cloneNode(true);
-        confirmYesBtn.parentNode.replaceChild(newYes, confirmYesBtn);
-        confirmNoBtn.parentNode.replaceChild(newNo, confirmNoBtn);
-
-        newYes.addEventListener('click', () => {
-            confirmationBar.style.display = 'none';
-            sendChatMessage(langConfig.yes);
-        });
-
-        newNo.addEventListener('click', () => {
-            confirmationBar.style.display = 'none';
-            sendChatMessage(langConfig.no);
-        });
-
-        confirmationBar.style.display = 'flex';
-    }
-
-    // Render non-confirmation suggested action pills
-    if (Array.isArray(suggestedActions) && suggestedActions.length > 0 && suggestionsBar) {
-        suggestionsBar.innerHTML = '';
-        suggestedActions.forEach(action => {
-            const pill = document.createElement('button');
-            pill.type = 'button';
-            pill.className = 'suggestion-pill';
-            pill.textContent = action;
-            pill.addEventListener('click', () => {
-                suggestionsBar.style.display = 'none';
-                sendChatMessage(action);
-            });
-            suggestionsBar.appendChild(pill);
-        });
-        suggestionsBar.style.display = 'flex';
-    }
 }
 
 function renderChatRetryBox(originalMessage, err) {
@@ -770,10 +1226,16 @@ function setupLanguageSynchronization() {
         btn.addEventListener('click', () => {
             const lang = btn.getAttribute('data-lang-btn');
             if (lang) {
-                // If live voice WebSocket is active, notify the server dynamically
-                if (voiceSocket && voiceSocket.readyState === WebSocket.OPEN && isVoiceAuthenticated) {
-                    voiceSocket.send(JSON.stringify({ type: 'set_lang', lang: lang }));
-                }
+                setActiveVoiceLang(mapPageLangToVoiceLang(lang));
+            }
+        });
+    });
+
+    document.querySelectorAll('[data-voice-lang]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const vLang = btn.getAttribute('data-voice-lang');
+            if (vLang) {
+                setActiveVoiceLang(vLang);
             }
         });
     });
@@ -783,33 +1245,47 @@ function setupLanguageSynchronization() {
 // Initialization
 // ---------------------------------------------------------------------------
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     const session = getSession();
-    const isCitizen = session && session.role === 'citizen';
+    const isCitizen = Boolean(session && session.role === 'citizen');
     const launcher = document.getElementById('assistantLauncher');
     const drawer = document.getElementById('assistantDrawer');
 
-    // Only display launcher for authenticated citizens
+    // Always display the JanaSeva Voice Assistant dock across all citizen portal pages
     if (launcher) {
-        if (isCitizen) {
-            launcher.style.display = 'block';
-        } else {
-            launcher.style.display = 'none';
-        }
+        launcher.style.display = 'block';
     }
 
-    if (!isCitizen) return;
+    // Restore voice language & TTS mute preference
+    activeVoiceLang = getStoredVoiceLang();
+    setActiveVoiceLang(activeVoiceLang);
+
+    try {
+        isTtsMuted = sessionStorage.getItem(VOICE_MUTED_KEY) === '1';
+    } catch {}
+    updateTtsButtonUI();
+
+    restoreVoiceHistory();
+
+    // Show drawer if it remained open across a voice-triggered navigation
+    try {
+        if (sessionStorage.getItem(VOICE_DRAWER_OPEN_KEY) === '1' && drawer) {
+            drawer.style.display = 'flex';
+        }
+    } catch {}
 
     // Launcher click -> toggle drawer
     const launcherBtn = document.getElementById('assistantLauncherBtn');
     if (launcherBtn && drawer) {
         launcherBtn.addEventListener('click', () => {
-            if (drawer.style.display === 'none' || !drawer.style.display) {
-                drawer.style.display = 'flex';
+            const isHidden = drawer.style.display === 'none' || !drawer.style.display;
+            drawer.style.display = isHidden ? 'flex' : 'none';
+            try {
+                sessionStorage.setItem(VOICE_DRAWER_OPEN_KEY, isHidden ? '1' : '0');
+            } catch {}
+            if (isHidden) {
                 const input = document.getElementById('chatInput');
                 if (input) input.focus();
-            } else {
-                drawer.style.display = 'none';
             }
         });
     }
@@ -819,18 +1295,55 @@ document.addEventListener('DOMContentLoaded', () => {
     if (closeBtn && drawer) {
         closeBtn.addEventListener('click', () => {
             drawer.style.display = 'none';
+            stopSpeaking();
+            if (isListening) stopSpeechRecognition();
+            if (isRecordingFallback) stopFallbackRecorder();
+            try {
+                sessionStorage.setItem(VOICE_DRAWER_OPEN_KEY, '0');
+            } catch {}
         });
     }
 
-    // Switch to voice from chat drawer
-    const switchToVoiceBtn = document.getElementById('drawerSwitchToVoiceBtn');
-    if (switchToVoiceBtn) {
-        switchToVoiceBtn.addEventListener('click', startVoiceCall);
+    // TTS Mute / Stop Speaking toggle
+    const ttsMuteToggleBtn = document.getElementById('ttsMuteToggleBtn');
+    if (ttsMuteToggleBtn) {
+        ttsMuteToggleBtn.addEventListener('click', () => {
+            isTtsMuted = !isTtsMuted;
+            if (isTtsMuted) stopSpeaking();
+            try {
+                sessionStorage.setItem(VOICE_MUTED_KEY, isTtsMuted ? '1' : '0');
+            } catch {}
+            updateTtsButtonUI();
+        });
     }
 
+    // Primary Microphone button in drawer footer (SpeechRecognition -> MediaRecorder fallback)
     const launchVoiceIconBtn = document.getElementById('chatLaunchVoiceBtn');
     if (launchVoiceIconBtn) {
-        launchVoiceIconBtn.addEventListener('click', startVoiceCall);
+        launchVoiceIconBtn.addEventListener('click', toggleVoiceInput);
+    }
+
+    const stopListeningBtn = document.getElementById('stopListeningBtn');
+    if (stopListeningBtn) {
+        stopListeningBtn.addEventListener('click', () => {
+            if (isListening) stopSpeechRecognition();
+            if (isRecordingFallback) stopFallbackRecorder();
+        });
+    }
+
+    // Demo quick voice chips
+    document.querySelectorAll('.voice-demo-chip[data-demo-prompt]').forEach(chip => {
+        chip.addEventListener('click', () => {
+            const promptText = chip.getAttribute('data-demo-prompt');
+            if (promptText) sendChatMessage(promptText);
+        });
+    });
+
+    // Live WebSocket Voice Call modal (available when signed in as citizen)
+    const switchToVoiceBtn = document.getElementById('drawerSwitchToVoiceBtn');
+    if (switchToVoiceBtn) {
+        switchToVoiceBtn.style.display = isCitizen ? 'inline-flex' : 'none';
+        switchToVoiceBtn.addEventListener('click', startVoiceCall);
     }
 
     // Chat form submission
@@ -843,7 +1356,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Voice Modal Controls
+    // Legacy / Authenticated WebSocket Voice Modal Controls
     const voiceCloseBtn = document.getElementById('voiceCloseBtn');
     if (voiceCloseBtn) {
         voiceCloseBtn.addEventListener('click', endVoiceCall);
@@ -859,7 +1372,6 @@ document.addEventListener('DOMContentLoaded', () => {
         typeInsteadBtn.addEventListener('click', switchToChatDrawer);
     }
 
-    // Mute / Unmute Mic
     const muteToggleBtn = document.getElementById('voiceMuteToggleBtn');
     const muteText = document.getElementById('voiceMuteText');
     const micCircle = document.getElementById('voiceMicCircle');
@@ -879,12 +1391,20 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Mid-Call Document Upload
     const midCallForm = document.getElementById('voiceMidCallForm');
     if (midCallForm) {
         midCallForm.addEventListener('submit', handleMidCallUpload);
     }
 
-    // Multilingual synchronization
     setupLanguageSynchronization();
+
+    // Execute any pending cross-page form-fill action queued by voice navigation
+    try {
+        const pendingRaw = sessionStorage.getItem(VOICE_PENDING_ACTION_KEY);
+        if (pendingRaw) {
+            sessionStorage.removeItem(VOICE_PENDING_ACTION_KEY);
+            const pendingAction = JSON.parse(pendingRaw);
+            await applyPageFormAction(pendingAction);
+        }
+    } catch {}
 });

@@ -970,26 +970,41 @@
 .launcher-btn {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    gap: 0.55rem;
+    background: linear-gradient(135deg, #065f46, #059669);
     color: #ffffff;
-    border: none;
+    border: 1px solid rgba(255, 255, 255, 0.25);
     border-radius: 9999px;
-    padding: 0.75rem 1.25rem;
+    padding: 0.78rem 1.3rem;
     font-size: 0.95rem;
     font-weight: 600;
-    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+    box-shadow: 0 6px 20px rgba(6, 95, 70, 0.35);
     cursor: pointer;
     transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .launcher-btn:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(37, 99, 235, 0.5);
+    box-shadow: 0 8px 24px rgba(6, 95, 70, 0.45);
 }
 
 .launcher-icon {
     font-size: 1.25rem;
+}
+
+.launcher-pulse {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7);
+    animation: voiceLauncherPulse 2s infinite;
+}
+
+@keyframes voiceLauncherPulse {
+    0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7); }
+    70% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
 }
 
 /* Assistant Chat Drawer */
@@ -1017,13 +1032,13 @@
 }
 
 .drawer-header {
-    background: #0f172a;
+    background: linear-gradient(135deg, #064e3b, #065f46);
     color: #ffffff;
     padding: 0.85rem 1rem;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-bottom: 1px solid #1e293b;
+    border-bottom: 1px solid #047857;
 }
 
 .drawer-title-group {
@@ -1819,7 +1834,179 @@
 }
 
 .shop-scheme-card:hover {
-    border-color: #2563eb !important;
+    border-color: #059669 !important;
+}
+
+/* ==========================================================================
+   Persistent JanaSeva Voice Assistant Controls & Form Highlighting
+   ========================================================================== */
+
+.btn-tts-toggle {
+    background: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 6px;
+    padding: 0.3rem 0.55rem;
+    font-size: 0.85rem;
+    cursor: pointer;
+    line-height: 1;
+    transition: background 0.15s ease;
+}
+
+.btn-tts-toggle:hover {
+    background: rgba(255, 255, 255, 0.25);
+}
+
+.btn-tts-toggle.muted {
+    background: rgba(239, 68, 68, 0.25);
+    border-color: rgba(252, 165, 165, 0.5);
+}
+
+.voice-lang-bar {
+    background: #ecfdf5;
+    border-bottom: 1px solid #a7f3d0;
+    padding: 0.5rem 0.85rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.voice-lang-caption {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #065f46;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.voice-lang-pills {
+    display: flex;
+    gap: 0.3rem;
+}
+
+.voice-lang-pill {
+    background: #ffffff;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+    border-radius: 9999px;
+    padding: 0.2rem 0.55rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.voice-lang-pill:hover {
+    background: #d1fae5;
+}
+
+.voice-lang-pill.active {
+    background: #065f46;
+    color: #ffffff;
+    border-color: #065f46;
+}
+
+.voice-listening-bar {
+    background: #f0fdf4;
+    border-bottom: 1px solid #86efac;
+    padding: 0.6rem 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.listening-wave {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 22px;
+}
+
+.wave-bar {
+    width: 4px;
+    height: 8px;
+    background: #059669;
+    border-radius: 2px;
+    animation: voiceWavePulse 0.9s infinite ease-in-out;
+}
+
+.wave-bar:nth-child(2) { animation-delay: 0.15s; }
+.wave-bar:nth-child(3) { animation-delay: 0.3s; }
+.wave-bar:nth-child(4) { animation-delay: 0.45s; }
+
+@keyframes voiceWavePulse {
+    0%, 100% { height: 6px; opacity: 0.5; }
+    50% { height: 20px; opacity: 1; }
+}
+
+.listening-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.listening-info strong {
+    font-size: 0.78rem;
+    color: #065f46;
+}
+
+.listening-interim {
+    font-size: 0.75rem;
+    color: #047857;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.btn-stop-listen {
+    background: #dc2626;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.voice-demo-chip {
+    background: #ecfdf5;
+    border-color: #6ee7b7;
+    color: #065f46;
+}
+
+.voice-demo-chip:hover {
+    background: #d1fae5;
+}
+
+.btn-chat-voice.recording {
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #b91c1c;
+    animation: voiceLauncherPulse 1.2s infinite;
+}
+
+.user-msg .message-bubble {
+    background: #065f46;
+    color: #ffffff;
+}
+
+.btn-chat-send {
+    background: #065f46;
+}
+
+.btn-chat-send:hover {
+    background: #047857;
+}
+
+.voice-field-highlight {
+    outline: 3px solid #10b981 !important;
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25) !important;
+    background-color: #ecfdf5 !important;
+    transition: box-shadow 0.25s ease, background-color 0.25s ease;
 }
 
 

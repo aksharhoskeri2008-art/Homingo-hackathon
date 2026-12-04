@@ -18,12 +18,13 @@ from app.models.entities import Application, CallSession, Citizen
 from app.schemas.assist import VoiceTurnResponse
 from app.schemas.error import make_error_responses
 from app.schemas.vault_fields import CANONICAL_DOC_SCHEMAS
-from app.schemas.voice import MidCallDocUploadResponse
+from app.schemas.voice import MidCallDocUploadResponse, VoiceConverseRequest, VoiceConverseResponse
 from app.services.assist_service import AssistService, append_turn_and_cap_history, get_or_create_session
 from app.services.call_logger import CallLogger
 from app.services.i18n import t
 from app.services.rule_engine import evaluate_eligibility, load_rules
 from app.services.vault_service import get_citizen_vault, verify_and_store_document
+from app.services.voice_converse_service import converse_audio, converse_text
 from app.voice.providers import VoiceError
 from app.voice.registry import get_active_voice_session
 from app.voice.voice_service import VoiceService
@@ -442,4 +443,96 @@ async def upload_session_document(
         "message": msg,
         "pushed_to_voice": pushed_to_voice,
     }
+
+
+@router.post(
+    "/converse",
+    response_model=VoiceConverseResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Process voice or text transcript with DB-grounded intent and UI actions",
+    tags=["voice"],
+    dependencies=[Depends(rate_limit("voice_converse", 30, 60, "ip"))],
+    responses=make_error_responses(422, 429),
+)
+async def voice_converse(
+    payload: VoiceConverseRequest,
+    db: AsyncSession = Depends(get_db),
+) -> VoiceConverseResponse:
+    """Conversational endpoint for JanaSeva Voice Assistant (works for guests and citizens)."""
+    return await converse_text(
+        db=db,
+        transcript=payload.transcript,
+        language=payload.language,
+        current_page=payload.current_page,
+        session_id=payload.session_id,
+    )
+
+
+def _resolve_audio_mime(content_type: Optional[str], filename: Optional[str]) -> str:
+    clean = (content_type or "").lower().split(";")[0].strip()
+    if clean in ALLOWED_AUDIO_MIMES:
+        return clean
+    fname = (filename or "").lower()
+    if fname.endswith(".wav"):
+        return "audio/wav"
+    if fname.endswith(".webm"):
+        return "audio/webm"
+    if fname.endswith(".ogg") or fname.endswith(".opus"):
+        return "audio/ogg"
+    if fname.endswith(".mp3"):
+        return "audio/mpeg"
+    if fname.endswith(".m4a") or fname.endswith(".mp4"):
+        return "audio/mp4"
+    return clean or "application/octet-stream"
+
+
+@router.post(
+    "/audio",
+    response_model=VoiceConverseResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Process uploaded microphone audio clip via multimodal Gemini or fallback",
+    tags=["voice"],
+    dependencies=[Depends(rate_limit("voice_audio", 20, 60, "ip"))],
+    responses=make_error_responses(400, 413, 415, 422, 429),
+)
+async def voice_audio_upload(
+    file: UploadFile = File(..., description="Recorded audio clip (.webm, .wav, .ogg, .mp3, .m4a)"),
+    language: str = Form("en-IN", description="Language code: en-IN, kn-IN, or hi-IN"),
+    current_page: str = Form("/", description="Current frontend pathname"),
+    session_id: Optional[str] = Form(None, description="Conversation session ID"),
+    db: AsyncSession = Depends(get_db),
+) -> VoiceConverseResponse:
+    """Accept browser MediaRecorder audio clip without requiring local Whisper/ML weights."""
+    chunks: list[bytes] = []
+    total_read = 0
+    while True:
+        chunk = await file.read(CHUNK_SIZE)
+        if not chunk:
+            break
+        total_read += len(chunk)
+        if total_read > MAX_AUDIO_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail="Uploaded audio file exceeds the maximum allowed limit of 10 MB.",
+            )
+        chunks.append(chunk)
+
+    audio_bytes = b"".join(chunks)
+    if not audio_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded audio file cannot be empty",
+        )
+
+    effective_mime = _resolve_audio_mime(file.content_type, file.filename)
+    validate_audio_format(effective_mime, audio_bytes)
+
+    return await converse_audio(
+        db=db,
+        audio_bytes=audio_bytes,
+        mime_type=effective_mime,
+        language=language,
+        current_page=current_page,
+        session_id=session_id,
+    )
 

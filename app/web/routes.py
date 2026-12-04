@@ -63,6 +63,7 @@ async def web_dashboard(request: Request) -> HTMLResponse:
 
 
 @router.get("/schemes", response_class=HTMLResponse)
+@router.get("/welfare-schemes", response_class=HTMLResponse)
 async def web_schemes(request: Request) -> HTMLResponse:
     return render_page(request, "citizen/schemes.html", page="schemes")
 
@@ -118,6 +119,7 @@ async def web_healthcare(request: Request) -> HTMLResponse:
 
 
 @router.get("/shop", response_class=HTMLResponse)
+@router.get("/shop-registration", response_class=HTMLResponse)
 async def web_shop(request: Request) -> HTMLResponse:
     return render_page(request, "citizen/shop.html", page="shop")
 

@@ -646,6 +646,40 @@ Categorization of public healthcare institutions:
 }
 ```
 
+#### `POST /api/v1/voice/converse`
+- **Summary**: Process voice or text transcript with database-grounded intent and UI actions
+- **Request Body**: `{ "transcript": "Register my retail shop with 4 employees", "language": "en-IN", "current_page": "/", "session_id": "sess-01" }`
+- **Response** (`200 OK`):
+```json
+{
+  "reply_text": "For MSME Retail Enterprise Trade Licence with 4 employees, required vault documents are aadhaar, shop_lease. Opening Shop Registration and filling your enterprise details now.",
+  "spoken_text": "Opening MSME Retail Enterprise Trade Licence with 4 employees.",
+  "language": "en-IN",
+  "intent": "shop_registration",
+  "action": {
+    "type": "navigate",
+    "route": "/shop",
+    "fields": {
+      "scheme_code": "MSME_RETAIL_SHOP",
+      "employee_count": 4,
+      "commercial_zone": true
+    }
+  },
+  "suggested_prompts": [
+    "Check trade licence eligibility",
+    "Register a food stall with 3 employees",
+    "What documents are required for shop registration?"
+  ],
+  "transcript": "Register my retail shop with 4 employees",
+  "session_id": "sess-01"
+}
+```
+
+#### `POST /api/v1/voice/audio`
+- **Summary**: Process uploaded microphone audio clip directly with multimodal Gemini or offline fallback
+- **Form Data**: `file=@voice_query.webm`, `language=en-IN`, `current_page=/`, `session_id=sess-01`
+- **Response** (`200 OK`): Same structured `VoiceConverseResponse` schema as `POST /api/v1/voice/converse`.
+
 ---
 
 ### 6.6 Calls & Call History

@@ -757,6 +757,45 @@
         "title": "Body_verify_document_api_v1_documents_verify_post",
         "type": "object"
       },
+      "Body_voice_audio_upload_api_v1_voice_audio_post": {
+        "properties": {
+          "current_page": {
+            "default": "/",
+            "description": "Current frontend pathname",
+            "title": "Current Page",
+            "type": "string"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Recorded audio clip (.webm, .wav, .ogg, .mp3, .m4a)",
+            "title": "File",
+            "type": "string"
+          },
+          "language": {
+            "default": "en-IN",
+            "description": "Language code: en-IN, kn-IN, or hi-IN",
+            "title": "Language",
+            "type": "string"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Conversation session ID",
+            "title": "Session Id"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_voice_audio_upload_api_v1_voice_audio_post",
+        "type": "object"
+      },
       "Body_voice_turn_api_v1_voice_turn_post": {
         "properties": {
           "citizen_id": {
@@ -3642,6 +3681,152 @@
           "status"
         ],
         "title": "VerifiedDocOut",
+        "type": "object"
+      },
+      "VoiceConverseAction": {
+        "properties": {
+          "fields": {
+            "additionalProperties": true,
+            "description": "Structured form field values to populate on the target page",
+            "title": "Fields",
+            "type": "object"
+          },
+          "route": {
+            "default": "/",
+            "description": "Target portal route for navigation or form action",
+            "title": "Route",
+            "type": "string"
+          },
+          "type": {
+            "default": "none",
+            "description": "UI action for the frontend to execute",
+            "enum": [
+              "navigate",
+              "fill_form",
+              "check_eligibility",
+              "none"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "VoiceConverseAction",
+        "type": "object"
+      },
+      "VoiceConverseRequest": {
+        "properties": {
+          "current_page": {
+            "default": "/",
+            "description": "Current frontend pathname, e.g. /, /schemes, /healthcare, /shop",
+            "title": "Current Page",
+            "type": "string"
+          },
+          "language": {
+            "default": "en-IN",
+            "description": "BCP-47 language code: en-IN, kn-IN, or hi-IN",
+            "title": "Language",
+            "type": "string"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Client conversation session ID",
+            "title": "Session Id"
+          },
+          "transcript": {
+            "description": "User voice or text transcript",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Transcript",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transcript"
+        ],
+        "title": "VoiceConverseRequest",
+        "type": "object"
+      },
+      "VoiceConverseResponse": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/VoiceConverseAction",
+            "description": "Structured UI navigation/form action"
+          },
+          "intent": {
+            "description": "Classified user intent domain",
+            "enum": [
+              "welfare",
+              "healthcare",
+              "shop_registration",
+              "general"
+            ],
+            "title": "Intent",
+            "type": "string"
+          },
+          "language": {
+            "description": "Normalized BCP-47 language code: en-IN, kn-IN, or hi-IN",
+            "title": "Language",
+            "type": "string"
+          },
+          "reply_text": {
+            "description": "Concise human-readable answer",
+            "title": "Reply Text",
+            "type": "string"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Conversation session ID",
+            "title": "Session Id"
+          },
+          "spoken_text": {
+            "description": "Short natural sentence optimized for TTS",
+            "title": "Spoken Text",
+            "type": "string"
+          },
+          "suggested_prompts": {
+            "description": "Follow-up prompt chips",
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested Prompts",
+            "type": "array"
+          },
+          "transcript": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Transcribed user speech when processed from audio",
+            "title": "Transcript"
+          }
+        },
+        "required": [
+          "reply_text",
+          "spoken_text",
+          "language",
+          "intent",
+          "action"
+        ],
+        "title": "VoiceConverseResponse",
         "type": "object"
       },
       "VoiceTurnResponse": {
@@ -8761,6 +8946,142 @@
         "tags": [
           "schemes",
           "schemes"
+        ]
+      }
+    },
+    "/api/v1/voice/audio": {
+      "post": {
+        "description": "Accept browser MediaRecorder audio clip without requiring local Whisper/ML weights.",
+        "operationId": "voice_audio_upload_api_v1_voice_audio_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_voice_audio_upload_api_v1_voice_audio_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceConverseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request - Invalid parameter, payload structure, or business constraint."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large - Uploaded document exceeds 5 MB or audio exceeds 10 MB."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unsupported Media Type - Uploaded audio or document format is not supported."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content - Schema validation failed or required user inputs missing."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests - Rate limit exceeded for this endpoint or citizen."
+          }
+        },
+        "summary": "Process uploaded microphone audio clip via multimodal Gemini or fallback",
+        "tags": [
+          "voice",
+          "voice"
+        ]
+      }
+    },
+    "/api/v1/voice/converse": {
+      "post": {
+        "description": "Conversational endpoint for JanaSeva Voice Assistant (works for guests and citizens).",
+        "operationId": "voice_converse_api_v1_voice_converse_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceConverseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceConverseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content - Schema validation failed or required user inputs missing."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests - Rate limit exceeded for this endpoint or citizen."
+          }
+        },
+        "summary": "Process voice or text transcript with DB-grounded intent and UI actions",
+        "tags": [
+          "voice",
+          "voice"
         ]
       }
     },

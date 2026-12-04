@@ -1,37 +1,65 @@
-<!-- JANASEVA AI - Citizen AI Assistant & Real-Time Voice Screen -->
+<!-- JANASEVA AI - Persistent Citizen Voice Assistant & Real-Time Voice Dock -->
 <div id="janasevaAssistantContainer" class="assistant-container" data-assistant="citizen">
-    <!-- Floating Launcher Button -->
-    <div class="assistant-launcher" id="assistantLauncher" title="Open AI Assistant &amp; Voice Call">
-        <button type="button" class="launcher-btn" id="assistantLauncherBtn" aria-label="Open Assistant">
-            <span class="launcher-icon">🤖</span>
-            <span class="launcher-label">Assistant &amp; Voice</span>
+    <!-- Floating Launcher Button (Always visible on citizen portal pages) -->
+    <div class="assistant-launcher" id="assistantLauncher" title="Open JanaSeva Voice Assistant">
+        <button type="button" class="launcher-btn" id="assistantLauncherBtn" aria-label="Open JanaSeva Voice Assistant">
+            <span class="launcher-icon">🎙️</span>
+            <span class="launcher-label">JanaSeva Voice Assistant</span>
             <span class="launcher-pulse"></span>
         </button>
     </div>
 
-    <!-- Assistant Chat Drawer -->
+    <!-- Persistent Voice & Chat Dock Drawer -->
     <div class="assistant-drawer" id="assistantDrawer" style="display: none;" aria-hidden="true">
         <div class="drawer-header">
             <div class="drawer-title-group">
                 <span class="drawer-avatar">🏛️</span>
                 <div>
-                    <h3 class="drawer-title">Janaseva AI Assistant</h3>
-                    <span class="drawer-status"><span class="status-dot"></span> Online • Multilingual</span>
+                    <h3 class="drawer-title">JanaSeva Voice Assistant</h3>
+                    <span class="drawer-status"><span class="status-dot" id="drawerStatusDot"></span> <span id="drawerStatusLabel">Voice &amp; Text Ready</span></span>
                 </div>
             </div>
             <div class="drawer-actions">
-                <button type="button" class="btn-voice-toggle" id="drawerSwitchToVoiceBtn" title="Start Live Voice Call">
-                    <span class="voice-icon">🎙️</span> Voice Call
+                <button type="button" class="btn-tts-toggle" id="ttsMuteToggleBtn" title="Toggle Voice Playback (TTS)" aria-label="Toggle Voice Playback">
+                    <span id="ttsMuteIcon">🔊</span>
+                </button>
+                <button type="button" class="btn-voice-toggle citizen-auth-only" id="drawerSwitchToVoiceBtn" title="Start Live WebSocket Call" style="display: none;">
+                    <span class="voice-icon">📞</span> Live
                 </button>
                 <button type="button" class="drawer-close" id="drawerCloseBtn" aria-label="Close Assistant">&times;</button>
             </div>
+        </div>
+
+        <!-- Language Switcher Bar -->
+        <div class="voice-lang-bar" id="voiceLangBar">
+            <span class="voice-lang-caption">Voice Language:</span>
+            <div class="voice-lang-pills" role="group" aria-label="Select voice language">
+                <button type="button" class="voice-lang-pill active" data-voice-lang="en-IN">English (India)</button>
+                <button type="button" class="voice-lang-pill" data-voice-lang="kn-IN">ಕನ್ನಡ</button>
+                <button type="button" class="voice-lang-pill" data-voice-lang="hi-IN">हिन्दी</button>
+            </div>
+        </div>
+
+        <!-- Animated Listening Indicator -->
+        <div class="voice-listening-bar" id="voiceListeningBar" style="display: none;">
+            <div class="listening-wave" aria-hidden="true">
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+            </div>
+            <div class="listening-info">
+                <strong id="listeningStatusTitle">Listening...</strong>
+                <span id="listeningInterimText" class="listening-interim">Speak naturally in your selected language</span>
+            </div>
+            <button type="button" class="btn-stop-listen" id="stopListeningBtn">Stop</button>
         </div>
 
         <!-- Chat Messages Feed -->
         <div class="chat-messages" id="chatMessages">
             <div class="message assistant-msg">
                 <div class="message-bubble">
-                    <p>Namaste! I am your Janaseva digital welfare assistant. How may I assist you with government schemes, ration cards, scholarships, or certificates today?</p>
+                    <p>Namaste! Tap the mic or try a quick command below to search Karnataka welfare schemes, find healthcare clinics, or auto-fill Shop Registration.</p>
                 </div>
             </div>
         </div>
@@ -45,33 +73,43 @@
             </div>
         </div>
 
-        <!-- Suggested Actions / Follow-ups -->
-        <div class="chat-suggestions" id="chatSuggestions" style="display: none;"></div>
+        <!-- One-Click Demo Voice Chips & Dynamic Follow-ups -->
+        <div class="chat-suggestions" id="chatSuggestions">
+            <button type="button" class="suggestion-pill voice-demo-chip" data-demo-prompt="Register my retail shop with 4 employees">
+                🏪 Register my retail shop with 4 employees
+            </button>
+            <button type="button" class="suggestion-pill voice-demo-chip" data-demo-prompt="Check Karnataka welfare schemes">
+                🌾 Check Karnataka welfare schemes
+            </button>
+            <button type="button" class="suggestion-pill voice-demo-chip" data-demo-prompt="Find nearby healthcare support">
+                🏥 Find nearby healthcare support
+            </button>
+        </div>
 
-        <!-- Typing Indicator -->
+        <!-- Typing / Processing Indicator -->
         <div class="chat-typing-indicator" id="chatTypingIndicator" style="display: none;">
             <div class="typing-bubble">
                 <span class="dot"></span>
                 <span class="dot"></span>
                 <span class="dot"></span>
             </div>
-            <small class="typing-text">Janaseva AI is thinking...</small>
+            <small class="typing-text">JanaSeva AI is thinking...</small>
         </div>
 
-        <!-- Chat Input Footer -->
+        <!-- Chat & Mic Input Footer -->
         <div class="chat-footer">
             <form id="chatForm" class="chat-input-row">
+                <button type="button" class="btn-chat-voice" id="chatLaunchVoiceBtn" title="Speak via Microphone" aria-label="Speak via Microphone">
+                    🎙️
+                </button>
                 <input
                     type="text"
                     id="chatInput"
                     class="chat-input"
-                    placeholder="Type your question or scheme query..."
+                    placeholder="Ask or speak in English, Kannada, Hindi..."
                     autocomplete="off"
                     maxlength="1000"
                 />
-                <button type="button" class="btn-chat-voice" id="chatLaunchVoiceBtn" title="Speak via Voice">
-                    🎙️
-                </button>
                 <button type="submit" class="btn-chat-send" id="chatSendBtn" aria-label="Send Message">
                     <span>Send</span> &rarr;
                 </button>
@@ -79,7 +117,7 @@
         </div>
     </div>
 
-    <!-- Voice Screen Panel / Modal -->
+    <!-- Full-Screen WebSocket Voice Call Modal (for authenticated live WS sessions) -->
     <div class="voice-panel-overlay" id="voicePanelOverlay" style="display: none;">
         <div class="voice-panel-card" id="voicePanelCard" role="dialog" aria-modal="true" aria-labelledby="voiceCardTitle">
             <!-- Voice Header -->
