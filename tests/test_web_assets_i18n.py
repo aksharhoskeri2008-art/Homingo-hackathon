@@ -112,3 +112,41 @@ def test_no_template_references_missing_asset():
     for asset_rel in sorted(referenced_assets):
         res = client.get(f"/assets/{asset_rel}")
         assert res.status_code == 200, f"HTTP GET /assets/{asset_rel} returned {res.status_code}"
+
+
+def test_home_public_service_domains_i18n_and_localstorage():
+    """Verify home.html wires all Public Service Domains elements to data-i18n and i18n.js has kn/hi strings + localStorage."""
+    home_html = (TEMPLATES_DIR / "citizen" / "home.html").read_text(encoding="utf-8")
+    expected_keys = [
+        "home.domains.heading",
+        "home.domains.subtitle",
+        "home.domains.welfare.title",
+        "home.domains.welfare.desc",
+        "home.domains.welfare.cta",
+        "home.domains.healthcare.title",
+        "home.domains.healthcare.desc",
+        "home.domains.healthcare.cta",
+        "home.domains.scholarship.title",
+        "home.domains.scholarship.desc",
+        "home.domains.scholarship.cta",
+        "home.domains.shop.title",
+        "home.domains.shop.desc",
+        "home.domains.shop.cta",
+        "home.domains.documents.title",
+        "home.domains.documents.desc",
+        "home.domains.documents.cta",
+        "home.domains.officer.title",
+        "home.domains.officer.desc",
+        "home.domains.officer.cta",
+    ]
+    for key in expected_keys:
+        assert f'data-i18n="{key}"' in home_html, f"Missing data-i18n=\"{key}\" in home.html"
+
+    i18n_js = I18N_FILE.read_text(encoding="utf-8")
+    assert "localStorage" in i18n_js
+    assert "ಸಾರ್ವಜನಿಕ ಸೇವಾ ವಿಭಾಗಗಳು" in i18n_js
+    assert "लोक सेवा क्षेत्र" in i18n_js
+    assert "ಅಂಗಡಿ ನೋಂದಣಿ" in i18n_js
+    assert "दुकान पंजीकरण" in i18n_js
+    assert "ಅಧಿಕಾರಿಗಳ ವಿಭಾಗ" in i18n_js
+    assert "अधिकारी डेस्क" in i18n_js

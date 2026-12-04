@@ -119,6 +119,43 @@ const translations = {
         'notif.type.SYSTEM': 'System Notification',
         'notif.type.GENERAL': 'Citizen Alert',
         'voice.busy': 'Voice assistant is busy. Please type your message instead.',
+
+        // Home Page
+        'home.hero.tag': '🇮🇳 Digital Governance Initiative',
+        'home.hero.headline': 'AI-Powered Citizen Services & Welfare Discovery',
+        'home.hero.subtext': 'Access statutory government schemes, scholarship grants, healthcare clinics, and business registrations in Kannada, Hindi, and English with automated eligibility checking.',
+        'home.hero.cta_schemes': 'Discover Welfare Schemes →',
+        'home.hero.cta_register': 'Register as Citizen',
+        'home.hero.cta_dashboard': 'My Dashboard',
+        'home.stats.schemes_label': 'Active State Schemes',
+        'home.stats.eligibility_label': 'Deterministic Eligibility',
+        'home.stats.languages_label': 'Languages Supported',
+        'home.stats.ocr_value': 'Instant',
+        'home.stats.ocr_label': 'OCR Consistency Check',
+        'home.domains.heading': 'Public Service Domains',
+        'home.domains.subtitle': 'Select a municipal or welfare service domain to begin your digital application',
+        'home.domains.welfare.title': 'Welfare Scheme Access',
+        'home.domains.welfare.desc': 'Direct Benefit Transfer (DBT), financial aid for women, and graduate unemployment allowances.',
+        'home.domains.welfare.cta': 'Explore Schemes →',
+        'home.domains.healthcare.title': 'Local Healthcare Services',
+        'home.domains.healthcare.desc': 'Find nearby Primary Health Centers (PHCs) and government empaneled clinics.',
+        'home.domains.healthcare.cta': 'Find Healthcare →',
+        'home.domains.scholarship.title': 'Student Scholarship Support',
+        'home.domains.scholarship.desc': 'Post-matric tuition fee grants, merit assistance, and educational stipends.',
+        'home.domains.scholarship.cta': 'View Scholarships →',
+        'home.domains.shop.title': 'Shop Registration',
+        'home.domains.shop.desc': 'Statutory registration certificate under the Karnataka Shops & Commercial Establishments Act.',
+        'home.domains.shop.cta': 'Register Enterprise →',
+        'home.domains.documents.title': 'Document Vault',
+        'home.domains.documents.desc': 'Automated OCR extraction and pre-verified storage for Aadhaar, Income, and Caste certificates.',
+        'home.domains.documents.cta': 'Access Vault →',
+        'home.domains.officer.title': 'Officer Desk',
+        'home.domains.officer.desc': 'Dedicated back-office portal for verification officers to review dossiers and record decisions.',
+        'home.domains.officer.cta': 'Officer Login →',
+        'home.featured.heading': 'Popular Welfare Programs',
+        'home.featured.subtitle': 'Immediate digital application available with step-by-step guidance',
+        'home.featured.view_all': 'View All Schemes →',
+        'home.featured.card_cta': 'View details and apply →',
     },
     hi: {
         'brand.title': 'जनसेवा AI',
@@ -235,6 +272,43 @@ const translations = {
         'notif.type.SYSTEM': 'प्रणाली सूचना',
         'notif.type.GENERAL': 'नागरिक सूचना',
         'voice.busy': 'आवाज़ सहायक अभी व्यस्त है। कृपया इसके बजाय अपना संदेश टाइप करें।',
+
+        // Home Page
+        'home.hero.tag': '🇮🇳 डिजिटल शासन पहल',
+        'home.hero.headline': 'AI-संचालित नागरिक सेवाएँ और कल्याण योजना खोज',
+        'home.hero.subtext': 'स्वचालित पात्रता जांच के साथ कन्नड़, हिंदी और अंग्रेजी में सरकारी योजनाएँ, छात्रवृत्ति, स्वास्थ्य क्लीनिक और व्यवसाय पंजीकरण प्राप्त करें।',
+        'home.hero.cta_schemes': 'कल्याण योजनाएँ देखें →',
+        'home.hero.cta_register': 'नागरिक के रूप में पंजीकरण करें',
+        'home.hero.cta_dashboard': 'मेरा डैशबोर्ड',
+        'home.stats.schemes_label': 'सक्रिय राज्य योजनाएँ',
+        'home.stats.eligibility_label': 'सटीक पात्रता जांच',
+        'home.stats.languages_label': 'समर्थित भाषाएँ',
+        'home.stats.ocr_value': 'तत्काल',
+        'home.stats.ocr_label': 'OCR दस्तावेज़ जांच',
+        'home.domains.heading': 'लोक सेवा क्षेत्र',
+        'home.domains.subtitle': 'अपना डिजिटल आवेदन शुरू करने के लिए नगरपालिका या कल्याण सेवा क्षेत्र चुनें',
+        'home.domains.welfare.title': 'कल्याण योजना पहुँच',
+        'home.domains.welfare.desc': 'प्रत्यक्ष लाभ अंतरण (DBT), महिलाओं के लिए वित्तीय सहायता और स्नातक बेरोजगारी भत्ता।',
+        'home.domains.welfare.cta': 'योजनाएँ देखें →',
+        'home.domains.healthcare.title': 'स्थानीय स्वास्थ्य सेवाएँ',
+        'home.domains.healthcare.desc': 'नजदीकी प्राथमिक स्वास्थ्य केंद्र (PHC) और सरकार द्वारा सूचीबद्ध क्लीनिक खोजें।',
+        'home.domains.healthcare.cta': 'स्वास्थ्य सेवा खोजें →',
+        'home.domains.scholarship.title': 'छात्र छात्रवृत्ति सहायता',
+        'home.domains.scholarship.desc': 'पोस्ट-मैट्रिक ट्यूशन शुल्क अनुदान, मेरिट सहायता और शैक्षिक वजीफा।',
+        'home.domains.scholarship.cta': 'छात्रवृत्ति देखें →',
+        'home.domains.shop.title': 'दुकान पंजीकरण',
+        'home.domains.shop.desc': 'कर्नाटक दुकान एवं वाणिज्यिक प्रतिष्ठान अधिनियम के तहत वैधानिक पंजीकरण प्रमाणपत्र।',
+        'home.domains.shop.cta': 'उद्यम पंजीकृत करें →',
+        'home.domains.documents.title': 'दस्तावेज़ वॉल्ट',
+        'home.domains.documents.desc': 'आधार, आय और जाति प्रमाणपत्रों के लिए स्वचालित OCR और पूर्व-सत्यापित भंडारण।',
+        'home.domains.documents.cta': 'वॉल्ट खोलें →',
+        'home.domains.officer.title': 'अधिकारी डेस्क',
+        'home.domains.officer.desc': 'सत्यापन अधिकारियों के लिए फाइलों की समीक्षा और निर्णय दर्ज करने हेतु समर्पित पोर्टल।',
+        'home.domains.officer.cta': 'अधिकारी लॉगिन →',
+        'home.featured.heading': 'लोकप्रिय कल्याण कार्यक्रम',
+        'home.featured.subtitle': 'चरण-दर-चरण मार्गदर्शन के साथ तत्काल डिजिटल आवेदन उपलब्ध है',
+        'home.featured.view_all': 'सभी योजनाएँ देखें →',
+        'home.featured.card_cta': 'विवरण देखें और आवेदन करें →',
     },
     kn: {
         'brand.title': 'ಜನಸೇವಾ AI',
@@ -351,53 +425,109 @@ const translations = {
         'notif.type.SYSTEM': 'ವ್ಯವಸ್ಥೆಯ ಅಧಿಸೂಚನೆ',
         'notif.type.GENERAL': 'ನಾಗರಿಕ ಸೂಚನೆ',
         'voice.busy': 'ಧ್ವನಿ ಸಹಾಯಕ ಪ್ರಸ್ತುತ ಕಾರ್ಯನಿರತವಾಗಿದೆ. ದಯವಿಟ್ಟು ಬದಲಾಗಿ ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ.',
+
+        // Home Page
+        'home.hero.tag': '🇮🇳 ಡಿಜಿಟಲ್ ಆಡಳಿತ ಉಪಕ್ರಮ',
+        'home.hero.headline': 'AI-ಚಾಲಿತ ನಾಗರಿಕ ಸೇವೆಗಳು ಮತ್ತು ಕಲ್ಯಾಣ ಯೋಜನೆಗಳ ಅನ್ವೇಷಣೆ',
+        'home.hero.subtext': 'ಸ್ವಯಂಚಾಲಿತ ಅರ್ಹತಾ ಪರಿಶೀಲನೆಯೊಂದಿಗೆ ಕನ್ನಡ, ಹಿಂದಿ ಮತ್ತು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಸರ್ಕಾರಿ ಯೋಜನೆಗಳು, ವಿದ್ಯಾರ್ಥಿವೇತನಗಳು, ಆರೋಗ್ಯ ಚಿಕಿತ್ಸಾಲಯಗಳು ಮತ್ತು ವ್ಯಾಪಾರ ನೋಂದಣಿಗಳನ್ನು ಪಡೆಯಿರಿ.',
+        'home.hero.cta_schemes': 'ಕಲ್ಯಾಣ ಯೋಜನೆಗಳನ್ನು ಅನ್ವೇಷಿಸಿ →',
+        'home.hero.cta_register': 'ನಾಗರಿಕರಾಗಿ ನೋಂದಾಯಿಸಿ',
+        'home.hero.cta_dashboard': 'ನನ್ನ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
+        'home.stats.schemes_label': 'ಸಕ್ರಿಯ ರಾಜ್ಯ ಯೋಜನೆಗಳು',
+        'home.stats.eligibility_label': 'ನಿಖರ ಅರ್ಹತಾ ಪರಿಶೀಲನೆ',
+        'home.stats.languages_label': 'ಬೆಂಬಲಿತ ಭಾಷೆಗಳು',
+        'home.stats.ocr_value': 'ತಕ್ಷಣ',
+        'home.stats.ocr_label': 'OCR ದಾಖಲೆ ಪರಿಶೀಲನೆ',
+        'home.domains.heading': 'ಸಾರ್ವಜನಿಕ ಸೇವಾ ವಿಭಾಗಗಳು',
+        'home.domains.subtitle': 'ನಿಮ್ಮ ಡಿಜಿಟಲ್ ಅರ್ಜಿಯನ್ನು ಪ್ರಾರಂಭಿಸಲು ಪುರಸಭೆ ಅಥವಾ ಕಲ್ಯಾಣ ಸೇವಾ ವಿಭಾಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ',
+        'home.domains.welfare.title': 'ಕಲ್ಯಾಣ ಯೋಜನೆಗಳ ಪ್ರವೇಶ',
+        'home.domains.welfare.desc': 'ನೇರ ನಗದು ವರ್ಗಾವಣೆ (DBT), ಮಹಿಳೆಯರಿಗೆ ಆರ್ಥಿಕ ನೆರವು ಮತ್ತು ಪದವೀಧರ ನಿರುದ್ಯೋಗ ಭತ್ಯೆಗಳು.',
+        'home.domains.welfare.cta': 'ಯೋಜನೆಗಳನ್ನು ನೋಡಿ →',
+        'home.domains.healthcare.title': 'ಸ್ಥಳೀಯ ಆರೋಗ್ಯ ಸೇವೆಗಳು',
+        'home.domains.healthcare.desc': 'ಹತ್ತಿರದ ಪ್ರಾಥಮಿಕ ಆರೋಗ್ಯ ಕೇಂದ್ರಗಳು (PHC) ಮತ್ತು ಸರ್ಕಾರಿ ಮಾನ್ಯತೆ ಪಡೆದ ಕ್ಲಿನಿಕ್ಗಳನ್ನು ಹುಡುಕಿ.',
+        'home.domains.healthcare.cta': 'ಆರೋಗ್ಯ ಸೇವೆ ಹುಡುಕಿ →',
+        'home.domains.scholarship.title': 'ವಿದ್ಯಾರ್ಥಿ ವೇತನ ನೆರವು',
+        'home.domains.scholarship.desc': 'ಮೆಟ್ರಿಕ್ ನಂತರದ ಬೋಧನಾ ಶುಲ್ಕ ಅನುದಾನ, ಪ್ರತಿಭಾ ಸಹಾಯ ಮತ್ತು ಶೈಕ್ಷಣಿಕ ವಿದ್ಯಾರ್ಥಿವೇತನ.',
+        'home.domains.scholarship.cta': 'ವಿದ್ಯಾರ್ಥಿವೇತನ ನೋಡಿ →',
+        'home.domains.shop.title': 'ಅಂಗಡಿ ನೋಂದಣಿ',
+        'home.domains.shop.desc': 'ಕರ್ನಾಟಕ ಅಂಗಡಿಗಳು ಮತ್ತು ವಾಣಿಜ್ಯ ಸಂಸ್ಥೆಗಳ ಕಾಯ್ದೆಯಡಿ ಶಾಸನಬದ್ಧ ನೋಂದಣಿ ಪ್ರಮಾಣಪತ್ರ.',
+        'home.domains.shop.cta': 'ಉದ್ಯಮ ನೋಂದಾಯಿಸಿ →',
+        'home.domains.documents.title': 'ದಾಖಲೆ ಸಂಗ್ರಹ (ವಾಲ್ಟ್)',
+        'home.domains.documents.desc': 'ಆಧಾರ್, ಆದಾಯ ಮತ್ತು ಜಾತಿ ಪ್ರಮಾಣಪತ್ರಗಳ ಸ್ವಯಂಚಾಲಿತ OCR ಮತ್ತು ಪೂರ್ವ-ಪರಿಶೀಲಿತ ಸಂಗ್ರಹಣೆ.',
+        'home.domains.documents.cta': 'ವಾಲ್ಟ್ ಪ್ರವೇಶಿಸಿ →',
+        'home.domains.officer.title': 'ಅಧಿಕಾರಿಗಳ ವಿಭಾಗ',
+        'home.domains.officer.desc': 'ಪರಿಶೀಲನಾ ಅಧಿಕಾರಿಗಳು ಕಡತಗಳನ್ನು ಪರಿಶೀಲಿಸಲು ಮತ್ತು ನಿರ್ಧಾರಗಳನ್ನು ದಾಖಲಿಸಲು ಮೀಸಲಾದ ಪೋರ್ಟಲ್.',
+        'home.domains.officer.cta': 'ಅಧಿಕಾರಿ ಲಾಗಿನ್ →',
+        'home.featured.heading': 'ಜನಪ್ರಿಯ ಕಲ್ಯಾಣ ಕಾರ್ಯಕ್ರಮಗಳು',
+        'home.featured.subtitle': 'ಹಂತ-ಹಂತದ ಮಾರ್ಗದರ್ಶನದೊಂದಿಗೆ ತಕ್ಷಣದ ಡಿಜಿಟಲ್ ಅರ್ಜಿ ಲಭ್ಯವಿದೆ',
+        'home.featured.view_all': 'ಎಲ್ಲಾ ಯೋಜನೆಗಳನ್ನು ನೋಡಿ →',
+        'home.featured.card_cta': 'ವಿವರಗಳನ್ನು ನೋಡಿ ಮತ್ತು ಅರ್ಜಿ ಸಲ್ಲಿಸಿ →',
     }
 };
 
+function normalizeLangCode(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    const base = raw.trim().toLowerCase().split('-')[0];
+    return ['en', 'hi', 'kn'].includes(base) ? base : '';
+}
+
 /**
  * Get active language code ('en', 'hi', or 'kn')
+ * Reads from localStorage first (for cross-page persistence), then sessionStorage.
  * @returns {'en' | 'hi' | 'kn'}
  */
 export function getLanguage() {
     try {
+        if (typeof localStorage !== 'undefined') {
+            const stored = normalizeLangCode(localStorage.getItem(LANG_STORAGE_KEY));
+            if (stored) return stored;
+        }
+    } catch {
+        // ignore
+    }
+    try {
         if (typeof sessionStorage !== 'undefined') {
-            const stored = sessionStorage.getItem(LANG_STORAGE_KEY);
-            if (stored && ['en', 'hi', 'kn'].includes(stored)) {
-                return stored;
-            }
+            const stored = normalizeLangCode(sessionStorage.getItem(LANG_STORAGE_KEY));
+            if (stored) return stored;
         }
     } catch {
         // ignore
     }
     if (typeof document !== 'undefined' && document.documentElement) {
-        const htmlLang = document.documentElement.lang;
-        if (htmlLang && ['en', 'hi', 'kn'].includes(htmlLang)) {
-            return htmlLang;
-        }
+        const htmlLang = normalizeLangCode(document.documentElement.lang);
+        if (htmlLang) return htmlLang;
     }
     return memoryLang || 'en';
 }
 
 /**
- * Set active language code and persist in sessionStorage
- * @param {'en' | 'hi' | 'kn'} lang
+ * Set active language code and persist in localStorage and sessionStorage
+ * @param {'en' | 'hi' | 'kn' | 'en-IN' | 'hi-IN' | 'kn-IN'} lang
  */
 export function setLanguage(lang) {
-    if (!['en', 'hi', 'kn'].includes(lang)) return;
-    memoryLang = lang;
+    const normalized = normalizeLangCode(lang);
+    if (!normalized) return;
+    memoryLang = normalized;
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(LANG_STORAGE_KEY, normalized);
+        }
+    } catch {
+        // ignore
+    }
     try {
         if (typeof sessionStorage !== 'undefined') {
-            sessionStorage.setItem(LANG_STORAGE_KEY, lang);
+            sessionStorage.setItem(LANG_STORAGE_KEY, normalized);
         }
     } catch {
         // ignore
     }
     if (typeof document !== 'undefined' && document.documentElement) {
-        document.documentElement.lang = lang;
+        document.documentElement.lang = normalized;
     }
     applyTranslations();
     if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('languagechange', { detail: { lang } }));
+        window.dispatchEvent(new CustomEvent('languagechange', { detail: { lang: normalized } }));
     }
 }
 

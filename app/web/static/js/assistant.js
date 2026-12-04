@@ -1,6 +1,6 @@
 // JANASEVA AI - Citizen AI Assistant & Real-Time Voice WebSocket Client
 import { apiFetch, getSession, idempotencyKey } from './api.js';
-import { getLanguage } from './i18n.js';
+import { getLanguage, setLanguage } from './i18n.js';
 
 const ASSIST_SESSION_KEY = 'govai.assist_session_id';
 const VOICE_SESSION_KEY = 'govai.voice_session_id';
@@ -580,6 +580,16 @@ function mapPageLangToVoiceLang(pageLang) {
 
 function getStoredVoiceLang() {
     try {
+        if (typeof localStorage !== 'undefined') {
+            const siteLang = localStorage.getItem('govai.lang');
+            if (siteLang && ['en', 'hi', 'kn'].includes(siteLang)) {
+                return mapPageLangToVoiceLang(siteLang);
+            }
+            const savedLocal = localStorage.getItem(VOICE_LANG_KEY);
+            if (savedLocal && ['en-IN', 'kn-IN', 'hi-IN'].includes(savedLocal)) {
+                return savedLocal;
+            }
+        }
         const saved = sessionStorage.getItem(VOICE_LANG_KEY);
         if (saved && ['en-IN', 'kn-IN', 'hi-IN'].includes(saved)) {
             return saved;
@@ -588,10 +598,13 @@ function getStoredVoiceLang() {
     return mapPageLangToVoiceLang(getLanguage());
 }
 
-function setActiveVoiceLang(lang) {
+function setActiveVoiceLang(lang, syncPage = false) {
     if (!['en-IN', 'kn-IN', 'hi-IN'].includes(lang)) return;
     activeVoiceLang = lang;
     try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(VOICE_LANG_KEY, lang);
+        }
         sessionStorage.setItem(VOICE_LANG_KEY, lang);
     } catch {}
     document.querySelectorAll('[data-voice-lang]').forEach(btn => {
@@ -601,6 +614,9 @@ function setActiveVoiceLang(lang) {
             btn.classList.remove('active');
         }
     });
+    if (syncPage) {
+        setLanguage(lang.split('-')[0]);
+    }
     if (voiceSocket && voiceSocket.readyState === WebSocket.OPEN && isVoiceAuthenticated) {
         voiceSocket.send(JSON.stringify({ type: 'set_lang', lang: lang.split('-')[0] }));
     }
@@ -1222,20 +1238,16 @@ function renderChatRetryBox(originalMessage, err) {
 // ---------------------------------------------------------------------------
 
 function setupLanguageSynchronization() {
-    document.querySelectorAll('[data-lang-btn]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const lang = btn.getAttribute('data-lang-btn');
-            if (lang) {
-                setActiveVoiceLang(mapPageLangToVoiceLang(lang));
-            }
-        });
+    window.addEventListener('languagechange', (e) => {
+        const nextLang = e?.detail?.lang || getLanguage();
+        setActiveVoiceLang(mapPageLangToVoiceLang(nextLang), false);
     });
 
     document.querySelectorAll('[data-voice-lang]').forEach(btn => {
         btn.addEventListener('click', () => {
             const vLang = btn.getAttribute('data-voice-lang');
             if (vLang) {
-                setActiveVoiceLang(vLang);
+                setActiveVoiceLang(vLang, true);
             }
         });
     });

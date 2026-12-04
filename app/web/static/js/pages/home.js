@@ -75,7 +75,7 @@ function renderSchemes(container, schemes) {
         const link = document.createElement('a');
         link.href = `/schemes/${encodeURIComponent(s.code)}`;
         link.className = 'btn-sm btn-outline scheme-apply-link';
-        link.textContent = 'View details and apply →';
+        link.textContent = t('home.featured.card_cta');
         actionWrap.appendChild(link);
         card.appendChild(actionWrap);
 
