@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 
 from sqlalchemy import select
 
+import app.db.session as db_session
 from app.db.session import Base, async_session_maker, engine, init_db
 from app.models.entities import (
     Application,
@@ -490,10 +491,13 @@ async def seed_database() -> None:
 
 
 async def _seed_database_unlocked() -> None:
-    await init_db()
+    import app.models.entities  # noqa: F401 - ensure metadata is populated
+
+    async with db_session.engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
     now = datetime.now(timezone.utc)
 
-    async with async_session_maker() as session:
+    async with db_session.async_session_maker() as session:
         # 1. Seed Citizens and VerifiedDocuments
         citizen_map: dict[str, int] = {}
         for c_data in CITIZENS_DATA:
@@ -725,12 +729,12 @@ async def _seed_database_unlocked() -> None:
         # Seed one ended sample call with summary and masked turns for demo persona
         call_id = "seed-call-aarav-001"
         call_res = await session.execute(select(CallSession).where(CallSession.id == call_id))
-        if not call_res.scalar_one_or_none():
+        if not call_res.scalar_one_or_none() and aarav_id is not None:
             started_time = now - timedelta(minutes=15)
             ended_time = now - timedelta(minutes=12)
             sample_call = CallSession(
                 id=call_id,
-                citizen_id=1,
+                citizen_id=aarav_id,
                 channel="voice",
                 lang="en",
                 started_at=started_time,
@@ -805,7 +809,7 @@ async def _seed_database_unlocked() -> None:
 
 async def reset_database() -> None:
     """Drop all tables and recreate and seed from scratch."""
-    async with engine.begin() as conn:
+    async with db_session.engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
     await seed_database()

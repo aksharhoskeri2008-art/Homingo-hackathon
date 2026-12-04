@@ -511,7 +511,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const applyBtn = document.createElement('a');
         applyBtn.href = `/apply/${encodeURIComponent(scheme.code)}`;
         applyBtn.className = 'btn btn-primary btn-lg';
-        applyBtn.textContent = 'Proceed to Application &rarr;';
+        applyBtn.textContent = 'Proceed to Application →';
         ctaWrap.appendChild(applyBtn);
 
         panel.appendChild(ctaWrap);

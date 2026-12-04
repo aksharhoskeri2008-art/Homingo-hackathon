@@ -2,7 +2,7 @@
 import { apiFetch, getSession } from '../api.js';
 import { createStatusBadgeElement, formatDateIST } from '../format.js';
 import { renderErrorPanel, showLoading, hideLoading } from '../ui.js';
-import { getLang } from '../i18n.js';
+import { getLanguage } from '../i18n.js';
 import { loadSchemeMeta, schemeTitle } from '../scheme_meta.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     const citizenId = session.citizen_id;
-    const lang = getLang();
+    const lang = getLanguage();
 
     const greetingName = document.getElementById('citizenGreetingName');
     if (greetingName && session.name) {

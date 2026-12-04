@@ -10,8 +10,11 @@ let citizenPincode = '';
 
 document.addEventListener('DOMContentLoaded', async () => {
     const session = getSession();
-    if (!session || session.role !== 'citizen') {
-        window.location.href = '/login';
+    const isCitizen = Boolean(session && session.role === 'citizen' && session.citizen_id);
+
+    if (!isCitizen) {
+        renderGuestGuidance();
+        setupGuestInteractions();
         return;
     }
 
@@ -25,6 +28,83 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Initial search
     await loadFacilities(session.citizen_id);
 });
+
+function renderGuestSignInBox(container, titleText, descText) {
+    if (!container) return;
+    container.innerHTML = '';
+
+    const card = document.createElement('div');
+    card.className = 'card-box p-4';
+
+    const box = document.createElement('div');
+    box.className = 'alert-banner alert-info p-3 mb-0 border rounded';
+
+    const title = document.createElement('strong');
+    title.className = 'd-block mb-1';
+    title.textContent = titleText;
+
+    const desc = document.createElement('p');
+    desc.className = 'mb-3';
+    desc.textContent = descText;
+
+    const loginBtn = document.createElement('a');
+    loginBtn.href = '/login?next=/healthcare';
+    loginBtn.className = 'btn btn-primary btn-sm';
+    loginBtn.textContent = 'Sign In as Citizen →';
+
+    box.appendChild(title);
+    box.appendChild(desc);
+    box.appendChild(loginBtn);
+    card.appendChild(box);
+    container.appendChild(card);
+}
+
+function renderGuestGuidance() {
+    const listContainer = document.getElementById('healthcareFacilitiesList');
+    renderGuestSignInBox(
+        listContainer,
+        'Citizen Sign-In Required for Healthcare Services',
+        'Sign in with your mobile number to search nearby Primary Health Centres, inspect real-time outpatient consultation slots, and book appointments.'
+    );
+}
+
+function setupGuestInteractions() {
+    const form = document.getElementById('facilitySearchForm');
+    if (form) {
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            renderGuestGuidance();
+        });
+    }
+
+    const tabFacilitiesBtn = document.getElementById('tabFacilitiesBtn');
+    const tabAppointmentsBtn = document.getElementById('tabAppointmentsBtn');
+    const facilitiesView = document.getElementById('facilitiesView');
+    const appointmentsView = document.getElementById('appointmentsView');
+
+    if (tabFacilitiesBtn && tabAppointmentsBtn) {
+        tabFacilitiesBtn.addEventListener('click', () => {
+            activeTab = 'facilities';
+            tabFacilitiesBtn.classList.add('active');
+            tabAppointmentsBtn.classList.remove('active');
+            if (facilitiesView) facilitiesView.style.display = 'block';
+            if (appointmentsView) appointmentsView.style.display = 'none';
+        });
+
+        tabAppointmentsBtn.addEventListener('click', () => {
+            activeTab = 'appointments';
+            tabAppointmentsBtn.classList.add('active');
+            tabFacilitiesBtn.classList.remove('active');
+            if (facilitiesView) facilitiesView.style.display = 'none';
+            if (appointmentsView) appointmentsView.style.display = 'block';
+            renderGuestSignInBox(
+                document.getElementById('myAppointmentsList'),
+                'Citizen Sign-In Required to View Appointments',
+                'Sign in with your mobile number to view, manage, or cancel your booked healthcare appointments.'
+            );
+        });
+    }
+}
 
 async function prefillCitizenProfile(citizenId) {
     try {
@@ -146,11 +226,13 @@ function renderFacilityCard(container, fac, citizenId) {
 
     card.appendChild(headerRow);
 
-    // Address
+    // Location / Availability Summary
     const addrP = document.createElement('p');
     addrP.className = 'text-muted mb-2';
     addrP.style.fontSize = '0.88rem';
-    addrP.textContent = `📍 ${fac.address} (Pincode: ${fac.pincode})`;
+    addrP.textContent = fac.address
+        ? `📍 ${fac.address} (Pincode: ${fac.pincode})`
+        : `📍 Pincode: ${fac.pincode} • ${fac.slots_available ?? 0} slots available`;
     card.appendChild(addrP);
 
     // Specialties pills
@@ -181,7 +263,9 @@ function renderFacilityCard(container, fac, citizenId) {
     const slotsRow = document.createElement('div');
     slotsRow.className = 'slots-grid d-flex flex-wrap gap-2';
 
-    const nextSlots = Array.isArray(fac.next_slots) ? fac.next_slots : [];
+    const nextSlots = Array.isArray(fac.next_available_slots)
+        ? fac.next_available_slots
+        : (Array.isArray(fac.next_slots) ? fac.next_slots : []);
 
     if (nextSlots.length === 0) {
         const noSlots = document.createElement('span');

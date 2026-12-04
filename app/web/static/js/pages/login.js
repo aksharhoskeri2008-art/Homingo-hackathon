@@ -17,6 +17,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const demoPersonaPicker = document.getElementById('demoPersonaPicker');
 
     let currentPhone = '';
+    const rawNext = new URLSearchParams(window.location.search).get('next');
+    const redirectTarget = (rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//')) ? rawNext : '/dashboard';
 
     function clearErrors() {
         if (phoneError) phoneError.textContent = '';
@@ -91,7 +93,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 const welcomeMsg = res.name ? `Welcome, ${res.name}!` : 'Welcome!';
                 showToast(welcomeMsg, 'success');
-                window.location.href = '/dashboard';
+                window.location.href = redirectTarget;
             } catch (err) {
                 if (err.status === 401) {
                     otpError.innerHTML = 'Invalid phone number or OTP. New here? <a href="/register">Register</a>';

@@ -6,75 +6,105 @@ import {
     formatCriterionActual,
     resolveCriterionSource,
 } from '../format.js';
-import { renderErrorPanel, showLoading, hideLoading } from '../ui.js';
-import { getLang, t } from '../i18n.js';
+import { renderErrorPanel, showLoading, hideLoading, showToast } from '../ui.js';
+import { getLanguage, t } from '../i18n.js';
 import { loadSchemeMeta, schemeTitle, schemeDescription } from '../scheme_meta.js';
 
 let allShopSchemes = [];
 let activeScheme = null;
 let verifiedDocTypes = new Set();
 let vaultDocuments = [];
+let isCitizenSession = false;
+let activeCitizenId = null;
+let vaultLoadError = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
     const session = getSession();
-    if (!session || session.role !== 'citizen') {
-        window.location.href = '/login';
+    isCitizenSession = Boolean(session && session.role === 'citizen' && session.citizen_id);
+    activeCitizenId = isCitizenSession ? session.citizen_id : null;
+
+    await loadSchemeMeta();
+    await loadInitialData();
+
+    window.addEventListener('languagechange', () => {
+        if (allShopSchemes.length > 0 && activeScheme) {
+            const lang = getLanguage();
+            const prevValues = getCollectedFormData();
+            renderSchemeCards(lang);
+            renderRequiredDocs(activeScheme);
+            renderDynamicInputs(activeScheme, lang, prevValues);
+            setupEligibilityCheckButton(lang);
+        }
+    });
+});
+
+async function loadInitialData() {
+    const schemesList = document.getElementById('shopSchemesList');
+    const docsContainer = document.getElementById('shopRequiredDocsList');
+    const inputsContainer = document.getElementById('dynamicFormFieldsContainer');
+    const lang = getLanguage();
+
+    if (schemesList) showLoading(schemesList, 'Loading commercial trade licence categories...');
+    if (docsContainer) showLoading(docsContainer, 'Loading required vault certificates...');
+    if (inputsContainer) showLoading(inputsContainer, 'Loading commercial enterprise form...');
+
+    let schemesRes;
+    try {
+        schemesRes = await apiFetch('/api/v1/schemes');
+    } catch (err) {
+        if (schemesList) renderErrorPanel(schemesList, err, () => loadInitialData());
+        if (docsContainer) renderErrorPanel(docsContainer, err, () => loadInitialData());
+        if (inputsContainer) renderErrorPanel(inputsContainer, err, () => loadInitialData());
         return;
     }
 
-    const citizenId = session.citizen_id;
-    const lang = getLang();
+    if (schemesList) hideLoading(schemesList);
+    if (docsContainer) hideLoading(docsContainer);
+    if (inputsContainer) hideLoading(inputsContainer);
 
-    await loadSchemeMeta();
-    await loadInitialData(citizenId, lang);
-});
+    // Filter schemes with domain === 'shop'
+    allShopSchemes = Array.isArray(schemesRes)
+        ? schemesRes.filter(s => s.domain === 'shop')
+        : [];
 
-async function loadInitialData(citizenId, lang) {
-    const schemesList = document.getElementById('shopSchemesList');
-    if (schemesList) showLoading(schemesList, 'Loading commercial trade licence categories...');
+    // Collect verified documents from vault only when signed in as a citizen
+    verifiedDocTypes.clear();
+    vaultDocuments = [];
+    vaultLoadError = null;
 
-    try {
-        const [schemesRes, vaultRes] = await Promise.all([
-            apiFetch('/api/v1/schemes'),
-            apiFetch(`/api/v1/citizens/${citizenId}/vault`),
-        ]);
-
-        if (schemesList) hideLoading(schemesList);
-
-        // Filter schemes with domain === 'shop'
-        allShopSchemes = Array.isArray(schemesRes)
-            ? schemesRes.filter(s => s.domain === 'shop')
-            : [];
-
-        // Collect verified documents from vault
-        verifiedDocTypes.clear();
-        vaultDocuments = (vaultRes && Array.isArray(vaultRes.documents)) ? vaultRes.documents : [];
-        if (vaultRes && Array.isArray(vaultRes.documents)) {
-            vaultRes.documents.forEach(doc => {
+    if (isCitizenSession && activeCitizenId) {
+        try {
+            const vaultRes = await apiFetch(`/api/v1/citizens/${activeCitizenId}/vault`);
+            vaultDocuments = (vaultRes && Array.isArray(vaultRes.documents)) ? vaultRes.documents : [];
+            vaultDocuments.forEach(doc => {
                 if (doc.status === 'VERIFIED') {
                     verifiedDocTypes.add(doc.doc_type);
                 }
             });
+        } catch (vaultErr) {
+            vaultLoadError = vaultErr?.message || 'Unable to verify Document Vault status right now.';
         }
-
-        if (allShopSchemes.length === 0) {
-            if (schemesList) {
-                schemesList.innerHTML = '<p class="empty-state">No commercial trade licence schemes available at this time.</p>';
-            }
-            return;
-        }
-
-        // Render scheme options
-        renderSchemeCards(citizenId, lang);
-
-        // Select first scheme by default
-        selectScheme(allShopSchemes[0], citizenId, lang);
-    } catch (err) {
-        if (schemesList) renderErrorPanel(schemesList, err, () => loadInitialData(citizenId, lang));
     }
+
+    if (allShopSchemes.length === 0) {
+        if (schemesList) {
+            schemesList.innerHTML = '<p class="empty-state">No commercial trade licence schemes available at this time.</p>';
+        }
+        if (docsContainer) {
+            docsContainer.innerHTML = '<p class="empty-state">Select a commercial category to view required certificates.</p>';
+        }
+        if (inputsContainer) {
+            inputsContainer.innerHTML = '<p class="empty-state">No commercial enterprise form fields available.</p>';
+        }
+        return;
+    }
+
+    // Render scheme options and select first category by default
+    renderSchemeCards(lang);
+    selectScheme(allShopSchemes[0], lang);
 }
 
-function renderSchemeCards(citizenId, lang) {
+function renderSchemeCards(lang) {
     const container = document.getElementById('shopSchemesList');
     if (!container) return;
     container.innerHTML = '';
@@ -112,16 +142,16 @@ function renderSchemeCards(citizenId, lang) {
         item.appendChild(descP);
 
         item.addEventListener('click', () => {
-            selectScheme(scheme, citizenId, lang);
+            selectScheme(scheme, getLanguage());
         });
 
         container.appendChild(item);
     });
 }
 
-function selectScheme(scheme, citizenId, lang) {
+function selectScheme(scheme, lang) {
     activeScheme = scheme;
-    renderSchemeCards(citizenId, lang);
+    renderSchemeCards(lang);
     renderRequiredDocs(scheme);
     renderDynamicInputs(scheme, lang);
 
@@ -131,7 +161,7 @@ function selectScheme(scheme, citizenId, lang) {
     if (resultSec) resultSec.style.display = 'none';
     if (confirmSec) confirmSec.style.display = 'none';
 
-    setupEligibilityCheckButton(citizenId, lang);
+    setupEligibilityCheckButton(lang);
 }
 
 function renderRequiredDocs(scheme) {
@@ -141,9 +171,52 @@ function renderRequiredDocs(scheme) {
 
     const reqDocs = Array.isArray(scheme.required_docs) ? scheme.required_docs : [];
 
+    if (reqDocs.length === 0) {
+        const noneMsg = document.createElement('p');
+        noneMsg.className = 'text-muted m-0';
+        noneMsg.textContent = 'No vault certificates required for this category.';
+        docsContainer.appendChild(noneMsg);
+        return;
+    }
+
+    if (isCitizenSession && vaultLoadError) {
+        const warnBanner = document.createElement('div');
+        warnBanner.className = 'alert-banner alert-warning w-100 mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2';
+        const warnText = document.createElement('span');
+        warnText.textContent = `Could not load your Document Vault (${vaultLoadError}). Required certificates are listed below.`;
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'btn btn-outline btn-sm';
+        retryBtn.textContent = t('action.retry') || 'Retry';
+        retryBtn.addEventListener('click', () => loadInitialData());
+        warnBanner.appendChild(warnText);
+        warnBanner.appendChild(retryBtn);
+        docsContainer.appendChild(warnBanner);
+    }
+
     reqDocs.forEach(dt => {
-        const isVerified = verifiedDocTypes.has(dt);
+        const docLabel = dt.replace(/_/g, ' ').toUpperCase();
         const badge = document.createElement('div');
+
+        if (!isCitizenSession) {
+            badge.className = 'badge p-2 badge-secondary';
+            badge.style.display = 'inline-flex';
+            badge.style.alignItems = 'center';
+            badge.style.gap = '0.4rem';
+            badge.style.fontSize = '0.84rem';
+
+            const icon = document.createElement('span');
+            icon.textContent = '📄';
+            const text = document.createElement('span');
+            text.textContent = `${docLabel} (Required)`;
+
+            badge.appendChild(icon);
+            badge.appendChild(text);
+            docsContainer.appendChild(badge);
+            return;
+        }
+
+        const isVerified = verifiedDocTypes.has(dt);
         badge.className = `badge p-2 ${isVerified ? 'badge-success' : 'badge-warning'}`;
         badge.style.display = 'inline-flex';
         badge.style.alignItems = 'center';
@@ -154,7 +227,6 @@ function renderRequiredDocs(scheme) {
         icon.textContent = isVerified ? '✓' : '⚠️';
 
         const text = document.createElement('span');
-        const docLabel = dt.replace(/_/g, ' ').toUpperCase();
         text.textContent = isVerified
             ? `${docLabel} (Verified in Vault)`
             : `${docLabel} (Missing / Required)`;
@@ -174,14 +246,39 @@ function renderRequiredDocs(scheme) {
 
         docsContainer.appendChild(badge);
     });
+
+    if (!isCitizenSession) {
+        const guidance = document.createElement('div');
+        guidance.className = 'alert-banner alert-info w-100 mt-2 mb-0 d-flex justify-content-between align-items-center flex-wrap gap-2';
+
+        const msg = document.createElement('span');
+        msg.textContent = 'Sign in with your citizen account to verify whether these certificates are already active in your Document Vault.';
+
+        const signInLink = document.createElement('a');
+        signInLink.href = '/login?next=/shop';
+        signInLink.className = 'btn btn-primary btn-sm';
+        signInLink.textContent = 'Sign In to Verify Vault →';
+
+        guidance.appendChild(msg);
+        guidance.appendChild(signInLink);
+        docsContainer.appendChild(guidance);
+    }
 }
 
-function renderDynamicInputs(scheme, lang) {
+function renderDynamicInputs(scheme, lang, prevValues = {}) {
     const container = document.getElementById('dynamicFormFieldsContainer');
     if (!container) return;
     container.innerHTML = '';
 
     const inputs = Array.isArray(scheme.user_inputs) ? scheme.user_inputs : [];
+
+    if (inputs.length === 0) {
+        const emptyMsg = document.createElement('p');
+        emptyMsg.className = 'text-muted m-0';
+        emptyMsg.textContent = 'No additional commercial enterprise declarations required for this category.';
+        container.appendChild(emptyMsg);
+        return;
+    }
 
     inputs.forEach(inp => {
         const formGroup = document.createElement('div');
@@ -219,6 +316,9 @@ function renderDynamicInputs(scheme, lang) {
             checkbox.className = 'form-check-input';
             checkbox.id = `input_${inp.field}`;
             checkbox.name = inp.field;
+            if (typeof prevValues[inp.field] === 'boolean') {
+                checkbox.checked = prevValues[inp.field];
+            }
 
             const checkLabel = document.createElement('label');
             checkLabel.className = 'form-check-label ms-2';
@@ -237,6 +337,9 @@ function renderDynamicInputs(scheme, lang) {
             numInput.placeholder = 'e.g. 4';
             if (typeof inp.min === 'number') numInput.min = String(inp.min);
             if (typeof inp.max === 'number') numInput.max = String(inp.max);
+            if (prevValues[inp.field] !== undefined && prevValues[inp.field] !== '') {
+                numInput.value = String(prevValues[inp.field]);
+            }
             numInput.required = true;
             formGroup.appendChild(numInput);
         } else {
@@ -248,6 +351,9 @@ function renderDynamicInputs(scheme, lang) {
             textInput.placeholder = 'Enter registered trade name';
             if (typeof inp.min_length === 'number') textInput.minLength = inp.min_length;
             if (typeof inp.max_length === 'number') textInput.maxLength = inp.max_length;
+            if (typeof prevValues[inp.field] === 'string' && prevValues[inp.field]) {
+                textInput.value = prevValues[inp.field];
+            }
             textInput.required = true;
             formGroup.appendChild(textInput);
         }
@@ -257,6 +363,7 @@ function renderDynamicInputs(scheme, lang) {
 }
 
 function getCollectedFormData() {
+    if (!activeScheme) return {};
     const inputs = Array.isArray(activeScheme.user_inputs) ? activeScheme.user_inputs : [];
     const data = {};
 
@@ -275,7 +382,40 @@ function getCollectedFormData() {
     return data;
 }
 
-function setupEligibilityCheckButton(citizenId, lang) {
+function renderGuestEligibilityPrompt() {
+    const resultSec = document.getElementById('shopEligibilityResultSection');
+    const cardBox = document.getElementById('shopEligibilityCard');
+    const applyAction = document.getElementById('shopApplyActionContainer');
+
+    if (resultSec) resultSec.style.display = 'block';
+    if (applyAction) applyAction.style.display = 'none';
+    if (!cardBox) return;
+
+    cardBox.innerHTML = '';
+    const box = document.createElement('div');
+    box.className = 'alert-banner alert-info p-3 mb-0 border rounded';
+
+    const title = document.createElement('strong');
+    title.className = 'd-block mb-1';
+    title.textContent = 'Sign In Required for Vault Verification & Filing';
+
+    const desc = document.createElement('p');
+    desc.className = 'mb-3';
+    desc.textContent = 'Checking eligibility and submitting your Form A shop registration requires verifying your Aadhaar and Shop Lease certificates from your Citizen Document Vault.';
+
+    const loginBtn = document.createElement('a');
+    loginBtn.href = '/login?next=/shop';
+    loginBtn.className = 'btn btn-primary btn-sm';
+    loginBtn.textContent = 'Sign In to Check Eligibility →';
+
+    box.appendChild(title);
+    box.appendChild(desc);
+    box.appendChild(loginBtn);
+    cardBox.appendChild(box);
+    resultSec?.scrollIntoView({ behavior: 'smooth' });
+}
+
+function setupEligibilityCheckButton(lang) {
     const checkBtn = document.getElementById('checkShopEligibilityBtn');
     if (!checkBtn) return;
 
@@ -284,11 +424,28 @@ function setupEligibilityCheckButton(citizenId, lang) {
     checkBtn.parentNode.replaceChild(freshBtn, checkBtn);
 
     freshBtn.addEventListener('click', async () => {
+        if (!isCitizenSession || !activeCitizenId) {
+            renderGuestEligibilityPrompt();
+            return;
+        }
+
         const formData = getCollectedFormData();
 
         // Local basic validation
         if (formData.shop_name !== undefined && formData.shop_name.length < 2) {
-            alert('Please enter a valid shop/trade name (minimum 2 characters).');
+            const resultSec = document.getElementById('shopEligibilityResultSection');
+            const cardBox = document.getElementById('shopEligibilityCard');
+            const applyAction = document.getElementById('shopApplyActionContainer');
+            if (resultSec) resultSec.style.display = 'block';
+            if (applyAction) applyAction.style.display = 'none';
+            if (cardBox) {
+                cardBox.innerHTML = '';
+                const warn = document.createElement('div');
+                warn.className = 'alert-banner alert-warning p-3 mb-0 border rounded';
+                warn.textContent = 'Please enter a valid shop/trade name (minimum 2 characters).';
+                cardBox.appendChild(warn);
+            }
+            showToast('Please enter a valid shop/trade name (minimum 2 characters).', 'warning');
             return;
         }
 
@@ -306,7 +463,7 @@ function setupEligibilityCheckButton(citizenId, lang) {
         try {
             // Record consent for shop purpose if required
             try {
-                await apiFetch(`/api/v1/citizens/${citizenId}/consent`, {
+                await apiFetch(`/api/v1/citizens/${activeCitizenId}/consent`, {
                     method: 'POST',
                     body: { purpose: 'shop' },
                 });
@@ -318,7 +475,7 @@ function setupEligibilityCheckButton(citizenId, lang) {
             const res = await apiFetch('/api/v1/shops/check', {
                 method: 'POST',
                 body: {
-                    citizen_id: citizenId,
+                    citizen_id: activeCitizenId,
                     scheme_code: activeScheme.code,
                     extra_inputs: formData,
                 },
@@ -327,7 +484,7 @@ function setupEligibilityCheckButton(citizenId, lang) {
             freshBtn.disabled = false;
             freshBtn.textContent = t('shop.check_btn');
 
-            renderEligibilityResult(res, citizenId, formData, lang);
+            renderEligibilityResult(res, activeCitizenId, formData, lang);
         } catch (err) {
             freshBtn.disabled = false;
             freshBtn.textContent = t('shop.check_btn');
@@ -379,7 +536,7 @@ function renderEligibilityResult(res, citizenId, formData, lang) {
         const uploadBtn = document.createElement('a');
         uploadBtn.href = '/documents';
         uploadBtn.className = 'btn btn-primary btn-sm';
-        uploadBtn.textContent = 'Upload Documents to Vault &rarr;';
+        uploadBtn.textContent = 'Upload Documents to Vault →';
         msg.appendChild(uploadBtn);
 
         cardBox.appendChild(msg);
@@ -520,7 +677,9 @@ function setupApplyButton(citizenId, formData, lang) {
                 // Link to existing application
                 renderApplicationConflict(err, lang);
             } else {
-                alert(err.message || 'Failed to submit shop registration.');
+                const cardBox = document.getElementById('shopEligibilityCard');
+                if (cardBox) renderErrorPanel(cardBox, err);
+                showToast(err.message || 'Failed to submit shop registration.', 'error');
             }
         }
     });
@@ -556,7 +715,7 @@ function renderApplicationConfirmation(appData, lang) {
     const link = document.createElement('a');
     link.href = `/applications/${encodeURIComponent(appData.ref_no)}`;
     link.className = 'btn btn-primary';
-    link.textContent = 'Track Application Progress &rarr;';
+    link.textContent = 'Track Application Progress →';
 
     card.appendChild(h3);
     card.appendChild(p);

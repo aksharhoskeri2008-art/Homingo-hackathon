@@ -39,7 +39,7 @@ from app.core.site_access import (
 from app.db.seed import seed_database
 import app.db.session as db_session
 from app.db.session import engine
-from app.models.entities import Citizen
+from app.models.entities import Citizen, HealthcareFacility
 from app.services.background import shutdown_background_tasks, wait_for_background_tasks
 from app.services.call_logger import respawn_pending_summaries
 from app.services.call_sweeper import start_call_sweeper, stop_call_sweeper
@@ -89,13 +89,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await db_session.init_db()
     if current_settings.seed_on_start_enabled:
         async with db_session.async_session_maker() as session:
-            count = await session.scalar(select(func.count(Citizen.id)))
-            if not count:
-                logger.info("SEED_ON_START: Database is empty (0 citizens). Running initial idempotent seed...")
+            citizen_count = await session.scalar(select(func.count(Citizen.id)))
+            facility_count = await session.scalar(select(func.count(HealthcareFacility.id)))
+            if not citizen_count or not facility_count:
+                logger.info(
+                    "SEED_ON_START: Database needs initial seed (citizens=%s, facilities=%s). Running idempotent seed...",
+                    citizen_count,
+                    facility_count,
+                )
                 await seed_database()
                 logger.info("SEED_ON_START: Database successfully seeded with citizens, documents, and facilities.")
             else:
-                logger.info("SEED_ON_START: Database already populated (%d citizens present). Skipping initial seed.", count)
+                logger.info(
+                    "SEED_ON_START: Database already populated (%d citizens, %d facilities present). Skipping initial seed.",
+                    citizen_count,
+                    facility_count,
+                )
     async with db_session.async_session_maker() as session:
         await ensure_future_slots(session)
     start_call_sweeper()

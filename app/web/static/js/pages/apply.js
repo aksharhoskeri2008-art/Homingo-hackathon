@@ -277,7 +277,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         submitBtn.type = 'submit';
         submitBtn.id = 'submitFinalAppBtn';
         submitBtn.className = 'btn btn-primary btn-lg';
-        submitBtn.textContent = 'Submit Formal Application &rarr;';
+        submitBtn.textContent = 'Submit Formal Application →';
 
         const cancelLink = document.createElement('a');
         cancelLink.href = `/schemes/${encodeURIComponent(scheme.code)}`;
