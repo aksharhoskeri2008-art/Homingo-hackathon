@@ -2,6 +2,7 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 import os
 import sys
+import weakref
 
 # Ensure root directory is in sys.path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
@@ -482,11 +483,20 @@ FACILITIES_DATA = [
 ]
 
 
-_SEED_LOCK = asyncio.Lock()
+_SEED_LOCKS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = weakref.WeakKeyDictionary()
+
+
+def _get_seed_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    lock = _SEED_LOCKS.get(loop)
+    if lock is None:
+        lock = asyncio.Lock()
+        _SEED_LOCKS[loop] = lock
+    return lock
 
 
 async def seed_database() -> None:
-    async with _SEED_LOCK:
+    async with _get_seed_lock():
         await _seed_database_unlocked()
 
 

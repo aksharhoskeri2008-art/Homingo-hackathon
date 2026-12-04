@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 import logging
 from pathlib import Path
@@ -86,29 +87,67 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         current_settings.RATE_LIMIT_ENABLED,
         current_settings.docs_enabled,
     )
-    await db_session.init_db()
+    print("[startup] DB init starting...", flush=True)
+    try:
+        await asyncio.wait_for(db_session.init_db(), timeout=15.0)
+        print("[startup] DB init done", flush=True)
+    except Exception as exc:
+        logger.exception("Startup DB init failed or timed out: %s", exc)
+        print(f"[startup] DB init warning: {exc}", flush=True)
+
+    seeded_now = False
     if current_settings.seed_on_start_enabled:
-        async with db_session.async_session_maker() as session:
-            citizen_count = await session.scalar(select(func.count(Citizen.id)))
-            facility_count = await session.scalar(select(func.count(HealthcareFacility.id)))
-            if not citizen_count or not facility_count:
+        print("[startup] Seed starting...", flush=True)
+        try:
+            needs_seed = False
+            async with db_session.async_session_maker() as session:
+                citizen_count = await asyncio.wait_for(
+                    session.scalar(select(func.count(Citizen.id))),
+                    timeout=5.0,
+                )
+                facility_count = await asyncio.wait_for(
+                    session.scalar(select(func.count(HealthcareFacility.id))),
+                    timeout=5.0,
+                )
+                needs_seed = (not citizen_count) or (not facility_count)
+
+            if needs_seed:
                 logger.info(
                     "SEED_ON_START: Database needs initial seed (citizens=%s, facilities=%s). Running idempotent seed...",
                     citizen_count,
                     facility_count,
                 )
-                await seed_database()
+                await asyncio.wait_for(seed_database(), timeout=15.0)
+                seeded_now = True
                 logger.info("SEED_ON_START: Database successfully seeded with citizens, documents, and facilities.")
+                print("[startup] Seed done (seeded fresh database)", flush=True)
             else:
                 logger.info(
                     "SEED_ON_START: Database already populated (%d citizens, %d facilities present). Skipping initial seed.",
                     citizen_count,
                     facility_count,
                 )
-    async with db_session.async_session_maker() as session:
-        await ensure_future_slots(session)
+                print("[startup] Seed done (already populated)", flush=True)
+        except Exception as exc:
+            logger.exception("SEED_ON_START failed or timed out (continuing startup): %s", exc)
+            print(f"[startup] Seed warning (continuing): {exc}", flush=True)
+    else:
+        print("[startup] Seed skipped (SEED_ON_START disabled)", flush=True)
+
+    if not seeded_now:
+        try:
+            async with db_session.async_session_maker() as session:
+                await asyncio.wait_for(ensure_future_slots(session), timeout=10.0)
+        except Exception as exc:
+            logger.warning("Startup ensure_future_slots failed or timed out: %s", exc)
+
     start_call_sweeper()
-    await respawn_pending_summaries()
+    try:
+        await asyncio.wait_for(respawn_pending_summaries(), timeout=5.0)
+    except Exception as exc:
+        logger.warning("Startup respawn_pending_summaries failed or timed out: %s", exc)
+
+    print("[startup] Lifespan startup complete; yielding to Uvicorn", flush=True)
     try:
         yield
     finally:
@@ -410,3 +449,6 @@ async def serve_demo_ui() -> Response:
     if index_file.is_file():
         return FileResponse(str(index_file))
     return JSONResponse(status_code=404, content={"detail": "Index page not found"})
+
+
+print("[startup] app.main import complete", flush=True)
