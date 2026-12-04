@@ -401,7 +401,7 @@ async def run_demo_flow(base_url: str, live_mode: bool, access_code: str = "") -
             try:
                 ws_url = base_url.replace("http://", "ws://").replace("https://", "wss://") + "/api/v1/voice/ws"
                 ws_headers = {"Cookie": f"site_access={site_cookie}"} if site_cookie else None
-                async with websockets.connect(ws_url, extra_headers=ws_headers) as ws:
+                async with websockets.connect(ws_url, additional_headers=ws_headers) as ws:
                     # Authenticate
                     await ws.send(json.dumps({"type": "auth", "token": aarav_token, "lang": "en"}))
                     ready_evt = json.loads(await ws.recv())
@@ -591,7 +591,7 @@ async def run_demo_flow(base_url: str, live_mode: bool, access_code: str = "") -
             # 3. Another citizen's session_id gets a new unique session_id (no session hijacking)
             ws_url = base_url.replace("http://", "ws://").replace("https://", "wss://") + "/api/v1/voice/ws"
             ws_headers = {"Cookie": f"site_access={site_cookie}"} if site_cookie else None
-            async with websockets.connect(ws_url, extra_headers=ws_headers) as ws_hijack:
+            async with websockets.connect(ws_url, additional_headers=ws_headers) as ws_hijack:
                 # Aarav attempts to connect using Sunita's active/existing session_id
                 hijack_candidate = voice_sid or "00000000-0000-0000-0000-000000000099"
                 await ws_hijack.send(json.dumps({
