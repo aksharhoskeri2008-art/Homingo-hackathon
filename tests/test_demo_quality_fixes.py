@@ -369,7 +369,7 @@ async def test_health_endpoints_via_router() -> None:
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         res_health = await client.get("/health")
         assert res_health.status_code == 200
-        assert res_health.json() == {"status": "ok"}
+        assert res_health.json() == {"status": "ok", "db": "connected"}
 
         res_deps = await client.get("/api/v1/health/deps", headers=OFFICER_HEADERS)
         assert res_deps.status_code == 200

@@ -4,7 +4,7 @@ import pathlib
 import re
 import sys
 
-WEB = pathlib.Path("app/web")
+WEB = pathlib.Path(__file__).resolve().parent.parent / "app" / "web"
 
 # Explicit short IGNORE list inside the script for hook classes that are intentionally unstyled
 # (each documented as required):

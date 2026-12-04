@@ -1758,6 +1758,15 @@
       },
       "HealthCheckResponse": {
         "properties": {
+          "db": {
+            "default": "connected",
+            "description": "Database connection status",
+            "examples": [
+              "connected"
+            ],
+            "title": "Db",
+            "type": "string"
+          },
           "status": {
             "description": "Service health indicator",
             "examples": [
@@ -5655,9 +5664,19 @@
               }
             },
             "description": "Too Many Requests - Rate limit exceeded for this endpoint or citizen."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable - Upstream or dependency service unavailable."
           }
         },
-        "summary": "Basic health liveness check (v1)",
+        "summary": "Health and database connectivity check (v1)",
         "tags": [
           "health",
           "health"
@@ -9149,9 +9168,19 @@
               }
             },
             "description": "Too Many Requests - Rate limit exceeded for this endpoint or citizen."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable - Upstream or dependency service unavailable."
           }
         },
-        "summary": "Basic health liveness check",
+        "summary": "Health and database connectivity check",
         "tags": [
           "health",
           "health"

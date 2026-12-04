@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 class HealthCheckResponse(BaseModel):
     status: str = Field(..., description="Service health indicator", examples=["ok"])
+    db: str = Field("connected", description="Database connection status", examples=["connected"])
 
 
 class HealthLiveResponse(BaseModel):

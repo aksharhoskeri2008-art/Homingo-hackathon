@@ -1,26 +1,47 @@
-import json, httpx, sqlite3
-B = "http://localhost:8000/api/v1"
+import base64
+import json
+import os
+from pathlib import Path
+import sqlite3
+import time
+
+import httpx
+import scipy.io.wavfile as w
+import sounddevice as sd
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+B = os.getenv("BASE", "http://localhost:8000").rstrip("/") + "/api/v1"
 _sid = {}
+
 
 def login(phone, otp="123456"):
     r = httpx.post(f"{B}/auth/login", json={"phone": phone, "otp": otp})
     print("login", r.status_code)
     return {"X-Citizen-Token": r.json()["token"]}, r.json()["citizen_id"]
 
+
 def say(h, cid, msg, lang=None):
-    r = httpx.post(f"{B}/assist", headers=h, timeout=60,
-        json={"citizen_id": cid, "message": msg, "lang": lang, "session_id": _sid.get(cid)})
+    r = httpx.post(
+        f"{B}/assist",
+        headers=h,
+        timeout=60,
+        json={"citizen_id": cid, "message": msg, "lang": lang, "session_id": _sid.get(cid)},
+    )
     j = r.json()
-    if r.status_code == 200: _sid[cid] = j["session_id"]
-    print(f"\n> {msg}\n{r.status_code}", j.get("reply", j)); return r
+    if r.status_code == 200:
+        _sid[cid] = j["session_id"]
+    print(f"\n> {msg}\n{r.status_code}", j.get("reply", j))
+    return r
+
 
 def db(sql):
-    print(sqlite3.connect("gov_ai.db").execute(sql).fetchall())
-
-
-import base64, os, time
-import sounddevice as sd
-import scipy.io.wavfile as w
+    db_url = os.getenv("DATABASE_URL", "")
+    if db_url.startswith("sqlite+aiosqlite:///"):
+        raw_path = db_url.replace("sqlite+aiosqlite:///", "", 1)
+        db_path = Path(raw_path) if Path(raw_path).is_absolute() else (REPO_ROOT / raw_path)
+    else:
+        db_path = REPO_ROOT / "gov_ai.db"
+    print(sqlite3.connect(str(db_path)).execute(sql).fetchall())
 
 
 def record(path="my_voice.wav", seconds=5):

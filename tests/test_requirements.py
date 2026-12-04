@@ -73,7 +73,7 @@ def extract_third_party_imports(directory: Path) -> dict[str, set[str]]:
         except Exception as exc:
             raise AssertionError(f"Failed to parse AST for {py_file}: {exc}") from exc
 
-        rel_path = str(py_file.relative_to(REPO_ROOT))
+        rel_path = str(py_file.resolve().relative_to(REPO_ROOT))
 
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):

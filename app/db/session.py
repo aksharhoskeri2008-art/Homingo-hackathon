@@ -1,11 +1,11 @@
 from typing import AsyncGenerator
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase
 
 from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
+from app.db.base import Base
 
 settings = get_settings()
 
@@ -13,6 +13,8 @@ engine_kwargs: dict = {"echo": False}
 if settings.DATABASE_URL.startswith("sqlite"):
     engine_kwargs["poolclass"] = NullPool
     engine_kwargs["connect_args"] = {"check_same_thread": False}
+else:
+    engine_kwargs["pool_pre_ping"] = True
 
 engine = create_async_engine(settings.DATABASE_URL, **engine_kwargs)
 
@@ -34,19 +36,17 @@ async_session_maker = async_sessionmaker(
 )
 
 
-class Base(DeclarativeBase):
-    pass
-
-
-# Import models so Base.metadata is fully populated for init_db
-import app.models.entities  # noqa: E402, F401
-
-
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     async with async_session_maker() as session:
-        yield session
+        try:
+            yield session
+        except Exception:
+            await session.rollback()
+            raise
 
 
 async def init_db() -> None:
+    import app.models.entities  # noqa: F401 - populate Base.metadata before create_all
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)

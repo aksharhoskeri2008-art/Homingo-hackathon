@@ -481,7 +481,15 @@ FACILITIES_DATA = [
 ]
 
 
+_SEED_LOCK = asyncio.Lock()
+
+
 async def seed_database() -> None:
+    async with _SEED_LOCK:
+        await _seed_database_unlocked()
+
+
+async def _seed_database_unlocked() -> None:
     await init_db()
     now = datetime.now(timezone.utc)
 

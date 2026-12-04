@@ -38,7 +38,7 @@ from app.core.site_access import (
 )
 from app.db.seed import seed_database
 import app.db.session as db_session
-from app.db.session import engine, init_db
+from app.db.session import engine
 from app.models.entities import Citizen
 from app.services.background import shutdown_background_tasks, wait_for_background_tasks
 from app.services.call_logger import respawn_pending_summaries
@@ -86,7 +86,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         current_settings.RATE_LIMIT_ENABLED,
         current_settings.docs_enabled,
     )
-    await init_db()
+    await db_session.init_db()
     if current_settings.seed_on_start_enabled:
         async with db_session.async_session_maker() as session:
             count = await session.scalar(select(func.count(Citizen.id)))

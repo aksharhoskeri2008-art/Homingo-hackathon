@@ -793,7 +793,7 @@ All routes below accept either `X-Officer-Token: <token>` (issued by `POST /api/
 
 ### 6.9 Health & Diagnostics Endpoints
 
-- `GET /health` and `GET /api/v1/health`: Basic health liveness check returning `{"status": "ok"}`.
+- `GET /health` and `GET /api/v1/health`: Health and database connectivity check executing `SELECT 1` and returning `{"status": "ok", "db": "connected"}` (`503 Service Unavailable` with structured error envelope if the database is unreachable).
 - `GET /api/v1/health/live`: Unauthenticated platform liveness probe (used by Render, Kubernetes, Docker health checks) returning `{"status": "live"}` without evaluating database connectivity. Bypasses site access gating unconditionally.
 - `GET /health/ready` and `GET /api/v1/health/ready`: Kubernetes readiness probe verifying active database connection (`SELECT 1`), background task registry, and call sweeper status. Returns `503 Service Unavailable` with structured error envelope if the database is unreachable.
 - `GET /api/v1/health/deps`: Platform dependencies, model configurations, non-sensitive key status, and daily cost guard usage statistics (requires `X-Officer-Key`).

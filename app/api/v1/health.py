@@ -35,21 +35,32 @@ router = APIRouter(tags=["health"])
 @router.get(
     "/health",
     response_model=HealthCheckResponse,
-    summary="Basic health liveness check",
+    summary="Health and database connectivity check",
     tags=["health"],
     dependencies=[Depends(rate_limit("public", 60, 60, "ip"))],
-    responses=make_error_responses(429),
+    responses=make_error_responses(429, 503),
 )
 @router.get(
     "/api/v1/health",
     response_model=HealthCheckResponse,
-    summary="Basic health liveness check (v1)",
+    summary="Health and database connectivity check (v1)",
     tags=["health"],
     dependencies=[Depends(rate_limit("public", 60, 60, "ip"))],
-    responses=make_error_responses(429),
+    responses=make_error_responses(429, 503),
 )
-async def health_check() -> dict[str, str]:
-    return {"status": "ok"}
+async def health_check(
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    try:
+        await db.execute(text("SELECT 1"))
+    except Exception as exc:
+        logger.error("Health database check failed: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database connection failed",
+        ) from exc
+
+    return {"status": "ok", "db": "connected"}
 
 
 @router.get(

@@ -1,4 +1,4 @@
-# Virtual environments
+﻿# Virtual environments
 .venv/
 venv/
 ENV/
@@ -14,11 +14,19 @@ build/
 
 # Databases & local storage
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
+*.sqlite-wal
+*.sqlite-shm
 *.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
 
 # Environment & secrets
 .env
+.env.*
+!.env.example
 
 # Testing & coverage
 .pytest_cache/
@@ -41,5 +49,12 @@ Thumbs.db
 *.wav
 *.mp3
 *.m4a
+*.ogg
+*.opus
+*.webm
+*.aac
+*.flac
 
+# Local server check logs
 server_check*.log
+
